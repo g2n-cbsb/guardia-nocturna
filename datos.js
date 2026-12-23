@@ -1,5 +1,6 @@
 // Operaciones de la app: qué se lee y qué se graba. Toda escritura deja registro en la bitácora.
 import * as N from './nube.js';
+import * as R from './reglas.js';
 import { CONFIG_INICIAL, normalClave } from './reglas.js';
 
 let yo = { uid: '', nombre: '', bomberoId: null };
@@ -57,9 +58,64 @@ export async function asignarClave(b, claveCruda, cuentas) {
 }
 
 // ---- Configuración ----
-export const conValores = (c) => { const { id, ...r } = c || {}; return { ...CONFIG_INICIAL, ...r }; };
+export const conValores = (c) => {
+  const { id, ...r } = c || {}, t = { ...CONFIG_INICIAL, ...r };
+  if (Array.isArray(t.extensiones)) t.extensiones = Object.fromEntries(t.extensiones.map((e) => [e.fecha, e.hasta])); // formato de la fase 1
+  return t;
+};
 export const guardarConfig = (c) => N.grabar([set('config/general', c), anotar('config_editada', 'Parámetros generales')]);
 export const guardarFirma = (f) => N.grabar([set('config/firma', f), anotar('config_editada', 'Firma del informe')]);
 
 export const registrarAcceso = (rol) => N.grabar([set('accesos/' + N.nuevoId(), {
   uid: yo.uid, bomberoId: yo.bomberoId, nombre: yo.nombre, rol, en: N.HORA })]);
+
+// ==================== Noches (vista Bombero) ====================
+const sinId = ({ id, ...r }) => r;
+const noche = async (leer, fecha) => { const n = await leer('noches/' + fecha); return n ? sinId(n) : R.nocheVacia(fecha); };
+const exigir = (mal) => { if (mal) throw new Aviso(mal); };
+
+export function reservar(b, fecha, tipo, hora, cfg) {
+  if (tipo === 'Parcial' && !/^\d\d:\d\d$/.test(hora)) throw new Aviso('Indica la hora de retiro.');
+  return N.transaccion(async (leer) => {
+    const n = await noche(leer, fecha);
+    exigir(R.noPuedeReservar(n, b, cfg, R.ahora().fecha));
+    return [set('noches/' + fecha, R.conReserva(n, b, tipo, hora)), anotar('reserva_creada', tipo === 'Parcial' ? `Parcial, retiro ${hora}` : 'Completa', fecha)];
+  });
+}
+export const confirmarUnidad = (b, fecha, u) => N.transaccion(async (leer) => {
+  const n = await noche(leer, fecha);
+  exigir(!n.gente[b.id] ? 'No estás anotado esa noche.' : n.cuartelero ? 'La unidad ya está en servicio por 38-2.' : n.unidades[u] ? 'Otro conductor ya confirmó esa unidad.'
+    : R.tieneUnidad(n, b.id) ? 'Ya confirmaste una unidad.' : b.conductor && b.unidades.includes(u) ? '' : 'No estás habilitado para conducir esa unidad.');
+  return [set('noches/' + fecha, { ...n, unidades: { ...n.unidades, [u]: b.id } }), anotar('unidad_confirmada', u, fecha)];
+});
+
+const rutaSol = (s) => `solicitudes/${s.fecha}_${s.origenId}_${s.destinoId}`;
+export function pedirReemplazo(yoB, destino, fecha) {
+  const s = { fecha, origenId: yoB.id, origenNombre: yoB.nombre, destinoId: destino.id, destinoNombre: destino.nombre, estado: 'Pendiente', visto: false, en: N.HORA };
+  return N.grabar([set(rutaSol(s), s), anotar('reemplazo_solicitado', 'A ' + destino.nombre, fecha)]);
+}
+const cambiar = (s, estado, tipo) => [set(rutaSol(s), { ...sinId(s), estado }), anotar(tipo, estado === 'Cancelada' ? 'A ' + s.destinoNombre : 'De ' + s.origenNombre, s.fecha)];
+export const cancelarSolicitud = (s) => N.grabar(cambiar(s, 'Cancelada', 'reemplazo_cancelado'));
+export const rechazarSolicitud = (s) => N.grabar(cambiar(s, 'Rechazada', 'reemplazo_rechazado'));
+export const marcarVista = (s) => N.grabar([set(rutaSol(s), { ...sinId(s), visto: true })]);
+// Devuelve false si la reserva original ya no existía: la solicitud queda Cancelada.
+export async function aceptarSolicitud(s0, b, cfg) {
+  let vale = true;
+  await N.transaccion(async (leer) => {
+    const s = await leer(rutaSol(s0)), n = await noche(leer, s0.fecha);
+    exigir(s?.estado === 'Pendiente' ? '' : 'Esa solicitud ya no está pendiente.');
+    vale = !!n.gente[s.origenId];
+    if (!vale) return [set(rutaSol(s), { ...sinId(s), estado: 'Cancelada' })];
+    exigir(R.noPuedeAceptar(n, s.origenId, b, cfg, R.ahora()));
+    return [set('noches/' + s.fecha, R.conReemplazo(n, s.origenId, b)), ...cambiar(s, 'Aceptada', 'reemplazo_aceptado')];
+  });
+  return vale;
+}
+
+export function guardarDespacho(d, previo, b) {
+  const id = previo?.id || N.nuevoId();
+  return N.grabar([set('despachos/' + id, { ...d, estado: 'Borrador', creadoPor: b.id, creadoEn: previo?.creadoEn || N.HORA, enviadoEn: null }),
+    anotar(previo ? 'despacho_editado' : 'despacho_creado', `${d.hora} ${d.clave} ${d.unidad}`, d.fecha)]);
+}
+export const enviarDespacho = (d) => N.grabar([set('despachos/' + d.id, { ...sinId(d), estado: 'Enviado', enviadoEn: N.HORA }), anotar('despacho_enviado', `${d.hora} ${d.clave} ${d.unidad}`, d.fecha)]);
+export const eliminarDespacho = (d) => N.grabar([del('despachos/' + d.id), anotar('despacho_eliminado', `${d.hora} ${d.clave} ${d.unidad}`, d.fecha)]);

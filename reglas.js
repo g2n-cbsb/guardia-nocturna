@@ -23,7 +23,7 @@ export const CONFIG_INICIAL = {
     '10-4-1', '10-4-2', '10-4-3', '10-4-4', '10-4-5', '10-5', '10-6-1', '10-6-2', '10-6-3', '10-7-1', '10-7-2', '10-8',
     '10-9-1', '10-9-2', '10-9-3', '10-9-4', '10-9-5', '10-10', '10-11', '10-12', '10-13', '10-15'],
   ventanaInicio: '21:00', ventanaFin: '21:00', plazoBorradorH: 24, limiteReemplazo: '23:00',
-  inactividadMin: 4, introInforme: '', extensiones: []
+  inactividadMin: 4, introInforme: '', extensiones: {}
 };
 
 export const normal = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
@@ -109,7 +109,7 @@ export function validarConfig(c) {
   if (![c.ventanaInicio, c.ventanaFin, c.limiteReemplazo].every((h) => hora.test(h))) return 'Revisa las horas.';
   if (!ent(c.plazoBorradorH, 1, 240)) return 'El plazo del borrador debe estar entre 1 y 240 horas.';
   if (!ent(c.inactividadMin, 0, 1440)) return 'El cierre por inactividad debe estar entre 0 y 1.440 minutos.';
-  if (c.extensiones.some((e) => !/^\d{4}-\d\d-\d\d$/.test(e.fecha) || !/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(e.hasta) || e.hasta.slice(0, 10) <= e.fecha)) return 'Cada extensión necesita la noche de guardia y un término posterior a esa noche.';
+  if (Object.entries(c.extensiones).some(([f, h]) => !/^\d{4}-\d\d-\d\d$/.test(f) || !/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(h) || h.slice(0, 10) <= f)) return 'Cada extensión necesita la noche de guardia y un término posterior a esa noche.';
   return '';
 }
 
@@ -119,4 +119,96 @@ export function generarClave() {
   let s = '';
   while (s.length < 8) { const n = crypto.getRandomValues(new Uint8Array(1))[0]; if (n < 248) s += abc[n % 31]; }
   return s;
+}
+
+// ==================== Noches de guardia ====================
+// Las fechas son texto AAAA-MM-DD y la guardia se anota el día en que empieza: así nunca se corren por la zona horaria.
+export function ahora(d = new Date()) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(d).map((x) => [x.type, x.value]));
+  return { fecha: `${p.year}-${p.month}-${p.day}`, hora: `${p.hour}:${p.minute}`, dt: `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}` };
+}
+export const masDias = (f, n) => { const d = new Date(f + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+export const masMeses = (mes, n) => { const [a, m] = mes.split('-').map(Number); return new Date(Date.UTC(a, m - 1 + n, 1)).toISOString().slice(0, 7); };
+export const diasDelMes = (mes) => { const [a, m] = mes.split('-').map(Number); return new Date(Date.UTC(a, m, 0)).getUTCDate(); };
+export const fechaLarga = (f) => new Date(f + 'T12:00:00Z').toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+
+export const nocheVacia = (fecha) => ({ fecha, cuartelero: false, aCargoManual: null, hombres: [], mujeres: [], iniciales: [], gente: {}, salio: {}, unidades: {} });
+const lista = (b) => (b.sexo === 'M' ? 'hombres' : 'mujeres');
+export const ocupadas = (n) => n.hombres.length + n.mujeres.length;
+export const camas = (c) => c.camasHombres + c.camasMujeres;
+export const tieneUnidad = (n, id) => Object.values(n.unidades).includes(id);
+export const enServicio = (n, u) => n.cuartelero || !!n.unidades[u];
+
+// Motivo por el que no cabe, o '' si cabe. "sale" es quien deja su cupo en un reemplazo.
+export function sinCupo(n, b, c, sale = null) {
+  const cuenta = (l) => l.filter((x) => x !== sale && x !== b.id).length;
+  if (cuenta(n[lista(b)]) >= (b.sexo === 'M' ? c.camasHombres : c.camasMujeres)) return `No quedan camas de ${b.sexo === 'M' ? 'hombres' : 'mujeres'} esa noche.`;
+  if (b.calidad === 'Inicial' && cuenta(n.iniciales) >= c.maxIniciales) return 'Ya hay un Bombero Inicial esa noche.';
+  return '';
+}
+export function noPuedeReservar(n, b, c, hoy) {
+  if (n.fecha < hoy) return 'Ese día ya pasó.';
+  if (n.gente[b.id]) return 'Ya estás anotado esa noche.';
+  if (n.salio[b.id]?.estado === 'Reemplazada') return 'Ya conseguiste un reemplazo, no puedes volver a anotarte.';
+  return sinCupo(n, b, c);
+}
+export function conReserva(n, b, tipo, hora) {
+  const l = lista(b), { [b.id]: _, ...salio } = n.salio;
+  return { ...n, [l]: [...n[l], b.id], iniciales: b.calidad === 'Inicial' ? [...n.iniciales, b.id] : n.iniciales, salio,
+    gente: { ...n.gente, [b.id]: { tipo, hora: tipo === 'Parcial' ? hora : '', de: null, por: null } } };
+}
+
+// Bombero a Cargo: el fijado a mano; si no, el oficial de mayor cargo; si no, el más antiguo. Quien conduce no queda a cargo.
+const rangoCargo = (b) => { const i = CARGOS.findIndex((c) => normal(c) === normal(b.cargo)); return i < 0 ? CARGOS.length : i; };
+const porMando = (a, b) => rangoCargo(a) - rangoCargo(b) || a.registro - b.registro;
+export function dotacion(n, bomberos) {
+  const l = Object.keys(n.gente).map((id) => ({ ...(bomberos.find((b) => b.id === id) || { id, nombre: 'Bombero eliminado', registro: 1e9, cargo: '', calidad: '', unidades: [], especialidades: [] }), r: n.gente[id] })).sort(porMando);
+  const libres = l.filter((b) => b.registro < 1e9 && !tieneUnidad(n, b.id));
+  const jefe = libres.find((b) => b.id === n.aCargoManual) || libres[0] || null;
+  return { jefe, lista: jefe ? [jefe, ...l.filter((b) => b !== jefe)] : l };
+}
+
+// ---- Reemplazos ----
+export function candidatos(n, yo, bomberos, c, a) {
+  return bomberos.filter((b) => b.habilitado && b.id !== yo && !sinCupo(n, b, c, yo) && n.salio[b.id]?.estado !== 'Reemplazada'
+    && (!n.gente[b.id] || (!n.gente[b.id].por && a.dt <= `${n.fecha}T${c.limiteReemplazo}`))).sort(porMando);
+}
+export function noPuedeAceptar(n, origen, b, c, a) {
+  if (n.fecha < a.fecha) return 'Ese día ya pasó.';
+  if (n.salio[b.id]?.estado === 'Reemplazada') return 'Ya conseguiste un reemplazo esa noche, no puedes volver a anotarte.';
+  if (n.gente[b.id]?.por) return 'Esa noche ya cubres a otra persona.';
+  if (n.gente[b.id] && a.dt > `${n.fecha}T${c.limiteReemplazo}`) return `Como ya estabas anotado, solo podías aceptar hasta las ${c.limiteReemplazo}.`;
+  return sinCupo(n, b, c, origen);
+}
+// Quien ya estaba anotado conserva su lugar, pero la noche le cuenta a quien pidió el reemplazo.
+export function conReemplazo(n, origen, b) {
+  const { [origen]: sale, ...gente } = n.gente, estaba = gente[b.id], l = lista(b);
+  const { [b.id]: _, ...salio } = n.salio;
+  const q = (x) => x.filter((id) => id !== origen), mas = (x, si) => (si && !x.includes(b.id) ? [...x, b.id] : x);
+  return { ...n, hombres: mas(q(n.hombres), l === 'hombres'), mujeres: mas(q(n.mujeres), l === 'mujeres'), iniciales: mas(q(n.iniciales), b.calidad === 'Inicial'),
+    gente: { ...gente, [b.id]: estaba ? { ...estaba, por: origen } : { tipo: sale.tipo, hora: sale.hora, de: origen, por: null } },
+    salio: { ...salio, [origen]: { estado: 'Reemplazada', por: b.id } },
+    unidades: Object.fromEntries(Object.entries(n.unidades).filter(([, id]) => id !== origen)),
+    aCargoManual: n.aCargoManual === origen ? null : n.aCargoManual };
+}
+
+// ---- Cuenta mensual ----
+export function cuentaMes(noches, id, mes, hoy) {
+  const mias = noches.filter((n) => n.fecha.startsWith(mes)).map((n) => ({ f: n.fecha, k: (n.gente[id] && !n.gente[id].por ? 1 : 0) + Object.values(n.gente).filter((g) => g.por === id).length })).filter((x) => x.k);
+  return { hechas: mias.filter((x) => x.f < hoy).length, anotadas: mias.length };
+}
+
+// ---- Despachos ----
+export function ventanaDespachos(fecha, c, a) {
+  const fin = [`${masDias(fecha, 1)}T${c.ventanaFin}`, c.extensiones[fecha] || ''].sort().pop();
+  return a.dt >= `${fecha}T${c.ventanaInicio}` && a.dt <= fin;
+}
+export function validarDespacho(d, c) {
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(d.hora)) return 'Indica la hora del llamado.';
+  if (!c.unidades.includes(d.unidad)) return 'Elige la unidad.';
+  if (!c.clavesDespacho.includes(d.clave)) return 'Elige la clave.';
+  if (d.direccion.length < 3) return 'Escribe la dirección.';
+  if (!d.obacId) return 'Elige el OBAC.';
+  if (!Number.isInteger(d.cantidad) || d.cantidad < 1 || d.cantidad > 50) return 'La cantidad de bomberos debe estar entre 1 y 50.';
+  return '';
 }

@@ -2,7 +2,7 @@ rules_version = '2';
 
 // Reglas de seguridad · Guardia Nocturna "Berta Cheul de Chain"
 // Se pegan en Firebase → Firestore Database → Reglas → Publicar.
-// Fase 1: ingreso, nómina, cuentas y Configuración. Todo lo que no aparece aquí está prohibido.
+// Fase 2: fase 1 + noches, reemplazos y despachos. Todo lo que no aparece aquí está prohibido.
 service cloud.firestore {
   match /databases/{db}/documents {
 
@@ -29,6 +29,26 @@ service cloud.firestore {
     function texto(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
     function entero(v, min, max) { return v is int && v >= min && v <= max; }
 
+    // Parámetros de Configuración, o su valor inicial si aún no se guardan.
+    function generalRuta() { return /databases/$(db)/documents/config/general; }
+    function param(k, inicial) { return exists(generalRuta()) ? get(generalRuta()).data.get(k, inicial) : inicial; }
+    function yo() { return miCuenta().bomberoId; }
+    function nocheRuta(f) { return /databases/$(db)/documents/noches/$(f); }
+
+    // Hora de Chile como texto, para comparar con las fechas de guardia. Chile alterna entre UTC-3 y UTC-4:
+    // se usa el desfase más favorable (a lo más 1 hora de holgura); la app aplica la hora exacta.
+    function dos(n) { return n < 10 ? '0' + string(n) : string(n); }
+    function dia(t) { return string(t.year()) + '-' + dos(t.month()) + '-' + dos(t.day()); }
+    function momento(h) {
+      let t = request.time - duration.value(h, 'h');
+      return dia(t) + 'T' + dos(t.hours()) + ':' + dos(t.minutes());
+    }
+    function noHaPasado(f) { return f >= dia(request.time - duration.value(4, 'h')); }
+    function ventana(f) {
+      return momento(3) >= f + 'T' + param('ventanaInicio', '21:00')
+        && (momento(28) <= f + 'T' + param('ventanaFin', '21:00') || (param('extensiones', {}) is map && momento(4) <= param('extensiones', {}).get(f, '')));
+    }
+
     // ---- Configuración ----
     // Marca del primer Administrador: se crea una sola vez.
     match /config/inicial {
@@ -51,7 +71,7 @@ service cloud.firestore {
         && entero(request.resource.data.umbralGuardian, 1, 31)
         && request.resource.data.unidades is list
         && request.resource.data.clavesDespacho is list
-        && request.resource.data.extensiones is list
+        && (request.resource.data.extensiones is map || request.resource.data.extensiones is list)
         && texto(request.resource.data.introInforme, 0, 5000);
     }
     // Firma y timbre: solo el Administrador los puede leer.
@@ -119,10 +139,149 @@ service cloud.firestore {
       allow delete: if admin();
     }
 
+    // ---- Noches de guardia: un documento por noche con todos los anotados ----
+    match /noches/{fecha} {
+      function d() { return request.resource.data; }
+      function a() { return resource.data; }
+      function forma() {
+        return d().keys().hasOnly(['fecha', 'cuartelero', 'aCargoManual', 'hombres', 'mujeres', 'iniciales', 'gente', 'salio', 'unidades'])
+          && d().fecha == fecha && fecha.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && d().cuartelero is bool
+          && d().hombres is list && d().mujeres is list && d().iniciales is list
+          && d().gente is map && d().salio is map && d().unidades is map;
+      }
+      // En las funciones: y = mi id de bombero, f = mi ficha, n = noche nueva, v = noche anterior.
+      function mio(y, condicion) { return condicion ? [y] : []; }
+      function puesto(g) {
+        return (g.tipo == 'Completa' && g.hora == '') || (g.tipo == 'Parcial' && g.hora.matches('^[0-2][0-9]:[0-5][0-9]$'));
+      }
+      function reservaMia(g) { return g.keys().hasOnly(['tipo', 'hora', 'de', 'por']) && puesto(g) && g.de == null && g.por == null; }
+      // Cupo de camas por sexo y tope de Iniciales. "antes" permite un cambio cuando el Administrador ya había pasado el tope.
+      function cabe(f, n, antes, antesI) {
+        return (f.sexo == 'M'
+            ? (n.hombres.size() <= param('camasHombres', 8) || n.hombres.size() <= antes)
+            : (n.mujeres.size() <= param('camasMujeres', 5) || n.mujeres.size() <= antes))
+          && (f.calidad != 'Inicial' || n.iniciales.size() <= param('maxIniciales', 1) || n.iniciales.size() <= antesI);
+      }
+
+      // 1) Primera reserva de la noche.
+      function estrena() {
+        let y = yo(); let f = miFicha(); let n = request.resource.data;
+        return n.gente.keys().hasOnly([y]) && reservaMia(n.gente[y]) && cabe(f, n, 0, 0)
+          && n.hombres == mio(y, f.sexo == 'M') && n.mujeres == mio(y, f.sexo == 'F') && n.iniciales == mio(y, f.calidad == 'Inicial')
+          && n.salio.size() == 0 && n.unidades.size() == 0 && n.cuartelero == false && n.aCargoManual == null;
+      }
+      function cambia() {
+        let y = yo(); let f = miFicha(); let n = request.resource.data; let v = resource.data;
+        return y in v.gente
+          ? (n.diff(v).affectedKeys().hasOnly(['unidades']) ? conduce(y, f, n, v) : cubreA(y, f, n, v, n.gente[y].por, true))
+          : (v.salio.get(y, {}).get('estado', '') != 'Reemplazada'
+            && (n.gente[y].de == null ? reserva(y, f, n, v) : cubreA(y, f, n, v, n.gente[y].de, false)));
+      }
+      // 2) Reservar cama en una noche con gente.
+      function reserva(y, f, n, v) {
+        return n.diff(v).affectedKeys().hasOnly(['hombres', 'mujeres', 'iniciales', 'gente', 'salio'])
+          && n.gente.diff(v.gente).affectedKeys().hasOnly([y]) && reservaMia(n.gente[y])
+          && n.salio.diff(v.salio).affectedKeys().hasOnly([y]) && !(y in n.salio)
+          && n.hombres == v.hombres.concat(mio(y, f.sexo == 'M')) && n.mujeres == v.mujeres.concat(mio(y, f.sexo == 'F'))
+          && n.iniciales == v.iniciales.concat(mio(y, f.calidad == 'Inicial')) && cabe(f, n, 0, 0);
+      }
+      // 3) El conductor pone una unidad en servicio. No la puede retirar.
+      function conduce(y, f, n, v) {
+        let dif = n.unidades.diff(v.unidades);
+        return f.conductor == true && v.cuartelero == false
+          && dif.affectedKeys().size() == 1 && dif.addedKeys().size() == 1 && dif.addedKeys().hasOnly(f.unidades)
+          && !(y in v.unidades.values()) && y in n.unidades.values();
+      }
+      // 4) Aceptar un reemplazo: sale quien lo pidió (o) y entra, o ya estaba, quien acepta.
+      function listaBien(nueva, vieja, y, o, entro) {
+        return nueva.size() == nueva.toSet().size()
+          && nueva.toSet() == vieja.toSet().difference([o].toSet()).union(mio(y, entro).toSet());
+      }
+      function cubreA(y, f, n, v, o, estaba) {
+        let sol = /databases/$(db)/documents/solicitudes/$(fecha + '_' + o + '_' + y);
+        let manejaba = o in v.unidades.values();
+        return o != y && o in v.gente && !(o in n.gente)
+          && get(sol).data.estado == 'Pendiente' && getAfter(sol).data.estado == 'Aceptada'
+          && n.gente.diff(v.gente).affectedKeys().hasOnly([o, y])
+          && n.salio.diff(v.salio).affectedKeys().hasOnly([o, y]) && !(y in n.salio) && n.salio[o] == {'estado': 'Reemplazada', 'por': y}
+          && listaBien(n.hombres, v.hombres, y, o, f.sexo == 'M') && listaBien(n.mujeres, v.mujeres, y, o, f.sexo == 'F')
+          && listaBien(n.iniciales, v.iniciales, y, o, f.calidad == 'Inicial')
+          && cabe(f, n, f.sexo == 'M' ? v.hombres.size() : v.mujeres.size(), v.iniciales.size())
+          && (estaba
+            ? (v.gente[y].por == null && n.gente[y].diff(v.gente[y]).affectedKeys().hasOnly(['por'])
+              && momento(4) <= fecha + 'T' + param('limiteReemplazo', '23:00'))
+            : n.gente[y] == {'tipo': v.gente[o].tipo, 'hora': v.gente[o].hora, 'de': o, 'por': null})
+          && !(o in n.unidades.values()) && n.unidades.size() == v.unidades.size() - (manejaba ? 1 : 0)
+          && n.unidades.diff(v.unidades).affectedKeys().size() == (manejaba ? 1 : 0)
+          && n.cuartelero == v.cuartelero && n.aCargoManual == (v.aCargoManual == o ? null : v.aCargoManual);
+      }
+
+      allow read: if miembro();
+      allow create: if forma() && (admin() || (bombero() && noHaPasado(fecha) && estrena()));
+      allow update: if forma() && (admin() || (bombero() && noHaPasado(fecha) && cambia()));
+    }
+
+    // ---- Solicitudes de reemplazo: las ven solo quien pide, quien recibe y el Administrador ----
+    match /solicitudes/{id} {
+      function d() { return request.resource.data; }
+      function a() { return resource.data; }
+      function nuevaValida() {
+        return d().keys().hasOnly(['fecha', 'origenId', 'origenNombre', 'destinoId', 'destinoNombre', 'estado', 'visto', 'en'])
+          && d().origenId == yo() && d().origenNombre == miFicha().nombre && d().destinoId is string && d().destinoId != yo()
+          && id == d().fecha + '_' + d().origenId + '_' + d().destinoId
+          && get(/databases/$(db)/documents/bomberos/$(d().destinoId)).data.habilitado == true
+          && get(/databases/$(db)/documents/bomberos/$(d().destinoId)).data.nombre == d().destinoNombre
+          && d().estado == 'Pendiente' && d().visto == false && d().en == request.time
+          && noHaPasado(d().fecha) && yo() in get(nocheRuta(d().fecha)).data.gente;
+      }
+      function soloCambia(campo) { return d().diff(a()).affectedKeys().hasOnly([campo]); }
+      function aceptada() {
+        return getAfter(nocheRuta(a().fecha)).data.salio.get(a().origenId, {}).get('por', '') == yo()
+          && a().origenId in get(nocheRuta(a().fecha)).data.gente;
+      }
+      allow read: if admin() || (bombero() && (resource == null || a().origenId == yo() || a().destinoId == yo()));
+      allow create: if bombero() && nuevaValida();
+      allow update: if admin()
+        || (bombero() && a().origenId == yo() && (
+          (soloCambia('estado') && a().estado == 'Pendiente' && d().estado == 'Cancelada')
+          || (soloCambia('visto') && a().estado != 'Pendiente' && d().visto == true)
+          || (a().estado in ['Rechazada', 'Cancelada'] && nuevaValida())))
+        || (bombero() && a().destinoId == yo() && soloCambia('estado') && a().estado == 'Pendiente' && (
+          d().estado in ['Rechazada', 'Cancelada'] || (d().estado == 'Aceptada' && aceptada())));
+      allow delete: if admin();
+    }
+
+    // ---- Despachos: el bombero crea en Borrador y envía; enviado ya no se cambia ----
+    match /despachos/{id} {
+      function d() { return request.resource.data; }
+      function a() { return resource.data; }
+      function valido() {
+        return d().keys().hasOnly(['fecha', 'hora', 'unidad', 'clave', 'direccion', 'obacId', 'obacNombre', 'cantidad', 'estado', 'creadoPor', 'creadoEn', 'enviadoEn'])
+          && d().fecha.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && d().hora.matches('^[0-2][0-9]:[0-5][0-9]$')
+          && texto(d().unidad, 1, 20) && texto(d().clave, 1, 20) && texto(d().direccion, 3, 200)
+          && texto(d().obacId, 1, 60) && texto(d().obacNombre, 3, 100) && entero(d().cantidad, 1, 50)
+          && d().estado in ['Borrador', 'Enviado'];
+      }
+      // Anotado esa noche, sin unidad a cargo y dentro del plazo.
+      function puede(f) {
+        return ventana(f) && yo() in get(nocheRuta(f)).data.gente && !(yo() in get(nocheRuta(f)).data.unidades.values());
+      }
+      function borradorMio() { return bombero() && a().estado == 'Borrador' && a().creadoPor == yo() && puede(a().fecha); }
+      allow read: if admin() || (bombero() && (resource.data.estado == 'Enviado' || resource.data.creadoPor == yo()));
+      allow create: if valido() && (admin() || (bombero() && puede(d().fecha) && d().estado == 'Borrador'
+        && d().creadoPor == yo() && d().creadoEn == request.time && d().enviadoEn == null));
+      allow update: if valido() && (admin() || (borradorMio()
+        && d().fecha == a().fecha && d().creadoPor == a().creadoPor && d().creadoEn == a().creadoEn
+        && ((d().estado == 'Borrador' && d().enviadoEn == null) || (d().estado == 'Enviado' && d().enviadoEn == request.time))));
+      allow delete: if admin() || borradorMio();
+    }
+
     // ---- Registros: se agregan, nunca se modifican ni se borran ----
     match /bitacora/{id} {
       allow read: if admin();
-      allow create: if admin()
+      allow create: if (admin() || (bombero() && request.resource.data.tipo in ['reserva_creada', 'unidad_confirmada',
+          'reemplazo_solicitado', 'reemplazo_cancelado', 'reemplazo_rechazado', 'reemplazo_aceptado',
+          'despacho_creado', 'despacho_editado', 'despacho_enviado', 'despacho_eliminado']))
         && request.resource.data.keys().hasOnly(['tipo', 'fecha', 'detalle', 'autorUid', 'autorNombre', 'en'])
         && texto(request.resource.data.tipo, 3, 40) && texto(request.resource.data.detalle, 0, 500)
         && request.resource.data.autorUid == request.auth.uid

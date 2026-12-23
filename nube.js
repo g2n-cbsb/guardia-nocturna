@@ -5,7 +5,7 @@ import {
   createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signOut
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
 import {
-  getFirestore, doc, collection, getDoc, onSnapshot, writeBatch, serverTimestamp
+  getFirestore, doc, collection, getDoc, onSnapshot, writeBatch, runTransaction, serverTimestamp, query, where
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 import { firebaseConfig } from './config.js';
 
@@ -66,6 +66,13 @@ export function escuchar(ruta, cb, err) {
 // Graba todo o nada. ops: [{ op: 'set' | 'del', ruta, datos }]
 export async function grabar(ops) {
   const b = writeBatch(db);
-  for (const o of ops) o.op === 'del' ? b.delete(doc(db, o.ruta)) : b.set(doc(db, o.ruta), o.datos);
+  aplicar(b, ops);
   await b.commit();
 }
+const aplicar = (b, ops) => { for (const o of ops) o.op === 'del' ? b.delete(doc(db, o.ruta)) : b.set(doc(db, o.ruta), o.datos); };
+// Lee y graba sin que otra persona se cruce: si alguien cambió lo leído, Firebase repite la operación.
+export const transaccion = (fn) => runTransaction(db, async (t) => {
+  aplicar(t, await fn(async (ruta) => { const s = await t.get(doc(db, ruta)); return s.exists() ? { id: s.id, ...s.data() } : null; }));
+});
+// Escucha los documentos que cumplen todas las condiciones: [[campo, operador, valor]]
+export const escucharDonde = (col, cond, cb, err) => onSnapshot(query(collection(db, col), ...cond.map((c) => where(...c))), (q) => cb(q.docs.map((d) => ({ id: d.id, ...d.data() }))), err);

@@ -44,3 +44,15 @@ dialog::backdrop { background:rgba(15,24,48,.5) } dialog>div { padding:18px 18px
 .entrega { background:#EEF1FD; border-radius:12px; padding:18px; text-align:center; font:600 1.7rem var(--mono); letter-spacing:.1em; user-select:all; overflow-wrap:anywhere }
 .img { max-width:180px; max-height:90px; border:1px solid var(--linea); border-radius:8px; background:#fff }
 #aviso { position:fixed; left:16px; right:16px; bottom:20px; margin:auto; width:fit-content; max-width:calc(100vw - 32px); background:var(--tinta); color:#fff; padding:12px 18px; border-radius:10px; font-weight:600; z-index:9 } #aviso:empty { display:none }
+
+/* Vista Bombero */
+[hidden] { display:none !important } .mes::first-letter { text-transform:uppercase } .mes { display:inline-block }
+.franja { padding:12px 16px; border-radius:12px; font-weight:600; color:#fff } .franja.oro { background:var(--oro) } .franja.verde { background:#17794B } .franja.rojo { background:#B0312A }
+.cuenta { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px } .cuenta b { display:block; font-size:1.9rem; line-height:1.1 } .cuenta span { font-size:.84rem; color:var(--suave); line-height:1.3; display:block }
+.pide { display:grid; gap:10px; justify-items:start } .pide+.pide { border-top:1px solid var(--linea); padding-top:14px }
+.bloque.cal { padding:12px 8px } .cal .fila { padding:0 6px; flex-wrap:nowrap } .sem,.dias { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px } .sem { text-align:center; font-size:.8rem; font-weight:600; color:var(--suave) }
+.d { min-height:84px; padding:5px 2px; display:flex; flex-direction:column; align-items:center; gap:2px; border-radius:8px; position:relative; font-weight:500 } .d:hover { background:#F7F9FD } .d b { font-family:var(--titulo) } .d span { font-size:.72rem; color:var(--suave) } .d span.lleno { color:#9F2A21; font-weight:600 }
+.d.pas { background:#F3F6FA; color:var(--suave) } .d.hoy { border:2px solid var(--azul) } .d.mia { background:#E3E8FC; border-color:#9FB0F5 } .d.mia::after,.punto { content:""; width:8px; height:8px; border-radius:50%; background:var(--azul) } .d.mia::after { position:absolute; top:5px; right:5px } .punto { display:inline-block }
+em.s9,em.s8 { font:600 .66rem/1.45 var(--mono); padding:0 3px; border-radius:4px; white-space:nowrap } em.s9 { background:#D8F0E3; color:#0F5A36 } em.s8 { background:#FBE3E0; color:#92251D }
+.ley { font-size:.82rem; color:var(--suave); padding:0 6px; line-height:1.8 }
+.accion { display:grid; gap:10px } .dota { list-style:none; margin:0; padding:0 } .dota li { display:flex; gap:10px; justify-content:space-between; align-items:flex-start; padding:12px 0; border-top:1px solid var(--linea) } .dota li>div { min-width:0; overflow-wrap:anywhere } .chicos { gap:6px; margin-top:6px } .et.a { background:var(--azul); color:#fff }

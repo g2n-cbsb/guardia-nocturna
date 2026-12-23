@@ -11,9 +11,9 @@ Documento de referencia para retomar o modificar la app. **Empieza leyendo este 
 Reemplaza a asistenciag2n.netlify.app: reservas de cama, dotación, conductores, reemplazos, despachos, cuartelero, estadísticas e informes. La app anterior sigue funcionando hasta el cambio definitivo.
 
 ## 2. Perfiles
-| Perfil | Ingreso | Qué hace hoy (fase 1) |
+| Perfil | Ingreso | Qué hace hoy (fase 2) |
 | --- | --- | --- |
-| Bombero | Solo clave personal (6 o más caracteres, sin distinguir mayúsculas) | Ve su ficha |
+| Bombero | Solo clave personal (6 o más caracteres, sin distinguir mayúsculas) | Calendario, reserva de cama, dotación, unidades, reemplazos y despachos |
 | Administrador | Correo confirmado y contraseña | Nómina, claves, Configuración, otros Administradores |
 
 - El primer Administrador se registra una sola vez. Los demás entran por invitación.
@@ -30,6 +30,16 @@ Reemplaza a asistenciag2n.netlify.app: reservas de cama, dotación, conductores,
 - Importar Excel reconoce por número de registro, nunca elimina y muestra los cambios antes de grabar.
 - Bitácora: a los eventos de la especificación se sumaron los de nómina, claves, configuración y administradores.
 
+**Noches (fase 2)**
+- La fecha es la del día en que empieza la guardia, guardada como texto. La hora es siempre la de Chile, aunque el teléfono tenga otra zona.
+- Cada noche es **un solo documento** (`noches/{fecha}`) con todos los anotados. Reemplaza a la colección `reservas` de la especificación: así una reserva y su cupo se graban juntos y dos personas no pueden tomar la última cama. El historial queda en la bitácora.
+- Cuenta mensual: "hechas" son las noches ya pasadas; "por anotar" es la obligación menos todas las anotadas del mes.
+- Riesgo alto: lo que falta por anotar es igual o mayor que los días que quedan del mes menos 2.
+- Cada conductor confirma una sola unidad. Al confirmar no queda a cargo.
+- Si acepta un reemplazo alguien ya anotado, conserva su lugar y la noche le cuenta a quien lo pidió (`por`). Si quien sale conducía, su unidad queda libre.
+- Las reglas de la base usan una holgura de hasta 1 hora por el cambio de horario; la app aplica la hora exacta.
+- La base exige que quien registra despachos esté anotado esa noche y sin unidad. Que sea justo el Bombero a Cargo lo controla la app, y la bitácora guarda quién lo hizo.
+
 ## 4. Archivos
 | Archivo | Contenido |
 | --- | --- |
@@ -40,18 +50,21 @@ Reemplaza a asistenciag2n.netlify.app: reservas de cama, dotación, conductores,
 | `datos.js` | Operaciones sobre la base; toda escritura deja bitácora |
 | `nube.js` | Única conexión con Firebase (se agregó a la lista original para poder probar sin internet) |
 | `firestore.rules` | Seguridad. Cada cambio se pega en Firebase → Firestore → Reglas → Publicar |
+| `demo/simulador-reglas.js` | Intérprete de `firestore.rules` para probar la seguridad sin conexión |
 | `demo/nube-demo.js` | Reemplaza a `nube.js` en la demostración; nombres inventados |
 
 ## 5. Datos en Firestore
-`config/inicial`, `config/general`, `config/firma` (solo Administrador), `cuentas/{uid}`, `invitaciones/{correo}`, `bomberos/{id}`, `bitacora/{id}`, `accesos/{id}`.
+`config/inicial`, `config/general`, `config/firma` (solo Administrador), `cuentas/{uid}`, `invitaciones/{correo}`, `bomberos/{id}`, `noches/{fecha}`, `solicitudes/{fecha_origen_destino}`, `despachos/{id}`, `bitacora/{id}`, `accesos/{id}`.
 
 ## 6. Registro de cambios
 | Fecha | Cambio |
 | --- | --- |
 | 2026-12-23 | Fase 1: ingreso, nómina, claves, importación desde Excel, Configuración, firma y Administradores. Probada con datos simulados. |
 | 2026-12-23 | Conexión con el proyecto de Firebase. |
+| 2026-12-23 | Fase 2: calendario, reservas, dotación, Bombero a Cargo, unidades, reemplazos y despachos. Hay que publicar las reglas nuevas. |
 
 ## 7. Pendientes
-- Probar `firestore.rules` contra el proyecto real antes de cargar la nómina.
+- Probar la fase 2 en el proyecto real con bomberos inventados.
+- Confirmar la ubicación de Firestore.
 - Escudo de la 2ª Compañía (`assets/escudo.png` tiene por ahora el del Cuerpo de Bomberos).
-- Fases 2 (vista Bombero), 3 (panel), 4 (informes) y 5 (migración).
+- Fases 3 (panel), 4 (informes) y 5 (migración).

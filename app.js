@@ -6,7 +6,8 @@ import * as R from './reglas.js';
 const $ = (s, r = document) => r.querySelector(s);
 const $app = $('#app'), $hoja = $('#hoja');
 const S = { user: undefined, cuenta: undefined, ficha: undefined, cfg: R.CONFIG_INICIAL, firma: null,
-  bomberos: null, cuentas: [], invitaciones: [], modo: 'bombero', tab: 'bomberos', buscar: '', ver: 'habilitados', nota: '' };
+  bomberos: null, cuentas: [], invitaciones: [], modo: 'bombero', tab: 'bomberos', buscar: '', ver: 'habilitados', nota: '',
+  noches: {}, mes: '', hoja: null, recibidas: [], enviadas: [], borradores: {}, enviados: {} };
 let subs = {}, recienEntro = false, ultima = Date.now(), usoAnterior = 0;
 
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -24,7 +25,7 @@ const esAdmin = () => S.cuenta?.rol === 'admin';
 
 // ---------- Sesión ----------
 function cortar() { Object.values(subs).forEach((f) => f()); subs = {}; }
-function limpiar() { cortar(); Object.assign(S, { cuenta: undefined, ficha: undefined, bomberos: null, cuentas: [], invitaciones: [], firma: null, cfg: R.CONFIG_INICIAL, inicial: undefined, invitacion: undefined }); }
+function limpiar() { cortar(); Object.assign(S, { cuenta: undefined, ficha: undefined, bomberos: null, cuentas: [], invitaciones: [], firma: null, cfg: R.CONFIG_INICIAL, inicial: undefined, invitacion: undefined, noches: {}, mes: '', recibidas: [], enviadas: [], borradores: {}, enviados: {} }); }
 async function salir(nota = '') { S.nota = nota; cerrarHoja(); await N.salir(); }
 
 function alUsuario(u) {
@@ -46,7 +47,7 @@ const falla = (e) => { avisar(errTexto(e)); };
 function tomarConfig() { subs.cfg = N.escuchar('config/general', (c) => { S.cfg = D.conValores(c);
   const m = S.cfg.inactividadMin, u = usoAnterior; usoAnterior = 0;
   if (u && m && Date.now() - u > m * 60000) return salir('La sesión se cerró por inactividad.');
-  if (S.tab !== 'config') pintar(); }, falla); }
+  if (!esAdmin() || S.tab !== 'config') pintar(); }, falla); }
 function anotarIngreso(rol) { if (recienEntro) { recienEntro = false; D.registrarAcceso(rol).catch(() => {}); } }
 
 function entrarAdmin() {
@@ -62,7 +63,7 @@ function entrarBombero(id) {
     const antes = S.ficha; S.ficha = f;
     if (f?.habilitado && !antes?.habilitado) {
       D.fijarAutor({ uid: S.user.uid, nombre: f.nombre, bomberoId: id });
-      anotarIngreso('bombero'); if (!subs.cfg) tomarConfig();
+      anotarIngreso('bombero'); if (!subs.cfg) { tomarConfig(); seguirGuardia(id); }
     }
     pintar();
   }, falla);
@@ -93,6 +94,7 @@ const barra = (nombre, sub) => `<header><div class="barra"><img src="assets/escu
 
 function pintar() {
   $app.innerHTML = cinta() + pantalla();
+  if (S.hoja && $hoja.open) hojaDia(S.hoja.fecha, true);
   if (esAdmin()) { pintarLista(); pintarAdmins(); }
 }
 function pantalla() {
@@ -111,7 +113,7 @@ function ingreso() {
   if (S.modo === 'bombero') return `<main class="centro">${portada('Guardia Nocturna', 'Portal de Acceso · Berta Cheul de Chain')}
     <form data-f="clave">${nota}<label>Tu clave personal<input class="clave" name="clave" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required></label>
     <p class="error" role="alert"></p><button class="p">Ingresar</button></form>
-    ${N.DEMO ? '<p class="suave" style="text-align:center">Prueba con <b class="mono">demo01</b> (habilitada) o <b class="mono">demo06</b> (dado de baja)</p>' : ''}
+    ${N.DEMO ? '<p class="suave" style="text-align:center">Prueba con <b class="mono">demo01</b>, <b class="mono">demo02</b> o <b class="mono">demo03</b></p>' : ''}
     <button class="enlace" data-a="modo" data-v="admin">Soy Administrador</button></main>`;
   const nuevo = S.modo === 'registro';
   return `<main class="centro">${portada(nuevo ? 'Crear cuenta' : 'Administración', nuevo ? 'Solo para Administradores' : 'Guardia Nocturna · Berta Cheul de Chain')}
@@ -134,10 +136,6 @@ function cuentaNueva() {
 const datosFicha = (b) => `<dl class="datos"><dt>Registro</dt><dd class="mono">${b.registro}</dd><dt>Tipo</dt><dd>${b.tipo}</dd><dt>Calidad</dt><dd>${b.calidad}</dd>
   <dt>Cargo</dt><dd>${esc(b.cargo) || 'Sin cargo'}</dd><dt>Obligación mensual</dt><dd>${b.obligacion ? b.obligacion + ' guardias' : 'Sin obligación mensual'}</dd>
   <dt>Conductor</dt><dd>${b.conductor ? esc(b.unidades.join(' y ')) : 'No'}</dd><dt>Especialidades</dt><dd><span class="ins" style="max-width:none">${ins(b.especialidades) || 'Ninguna'}</span></dd></dl>`;
-function inicioBombero() {
-  return `${barra(S.ficha.nombre, S.ficha.tipo)}</header><main><section class="bloque"><h2>Tu ficha</h2>${datosFicha(S.ficha)}<p class="suave">Si algún dato está mal, avisa al Administrador.</p></section>
-    <section class="bloque"><h2>Calendario de guardias</h2><p class="suave">Llega en la próxima fase: reservar cama, ver la dotación y pedir reemplazo.</p></section></main>`;
-}
 function panel() {
   const t = (id, n) => `<button data-a="tab" data-v="${id}" ${S.tab === id ? 'aria-current="page"' : ''}>${n}</button>`;
   return `${barra(S.cuenta.nombre, 'Administrador')}<nav>${t('bomberos', 'Bomberos')}${t('config', 'Configuración')}</nav></header><main>${S.tab === 'config' ? pantallaConfig() : pantallaBomberos()}</main>`;
@@ -162,8 +160,8 @@ function pintarLista() {
     <span class="mono">${b.registro}</span><span><b>${esc(b.nombre)}</b><small>${[b.cargo, b.tipo, b.calidad === 'Inicial' ? 'Inicial' : '', b.conductor ? 'Conduce ' + b.unidades.join(' y ') : ''].filter(Boolean).map(esc).join(' · ')}</small>
     ${b.habilitado && !tieneClave(b) ? '<span class="et r">Sin clave</span>' : ''}</span><span class="ins">${ins(b.especialidades)}</span></button></li>`).join('') + '</ul>';
 }
-function abrirHoja(html) { $hoja.innerHTML = `<div>${html}</div>`; if (!$hoja.open) $hoja.showModal(); $hoja.scrollTop = 0; }
-function cerrarHoja() { if ($hoja.open) $hoja.close(); $hoja.innerHTML = ''; }
+function abrirHoja(html, viva = null) { S.hoja = viva; $hoja.innerHTML = `<div>${html}</div>`; if (!$hoja.open) $hoja.showModal(); $hoja.scrollTop = 0; }
+function cerrarHoja() { S.hoja = null; if ($hoja.open) $hoja.close(); $hoja.innerHTML = ''; }
 const buscarB = (id) => S.bomberos.find((b) => b.id === id);
 const cab = (t) => `<div class="fila entre"><h2>${t}</h2><button class="mini" data-a="cerrar">Cerrar</button></div>`;
 
@@ -236,9 +234,9 @@ async function leerExcel(archivo) {
 }
 
 // ---------- Configuración ----------
-let imagenes = {}, exts = [];
+let imagenes = {}, exts = {};
 function pantallaConfig() {
-  const c = S.cfg, f = S.firma || {}; imagenes = { firma: f.firma || '', timbre: f.timbre || '' }; exts = [...c.extensiones];
+  const c = S.cfg, f = S.firma || {}; imagenes = { firma: f.firma || '', timbre: f.timbre || '' }; exts = { ...c.extensiones };
   const num = (n, t, a = '') => `<label>${t}<input name="${n}" type="number" inputmode="numeric" min="0" value="${c[n]}" required>${a && `<span class="ayuda">${a}</span>`}</label>`;
   const hora = (n, t, a = '') => `<label>${t}<input name="${n}" type="time" value="${c[n]}" required>${a && `<span class="ayuda">${a}</span>`}</label>`;
   return `<h1>Configuración</h1><form data-f="config"><section class="bloque"><h2>Camas y obligación</h2><div class="dos">${num('camasHombres', 'Camas hombres')}${num('camasMujeres', 'Camas mujeres')}${num('maxIniciales', 'Máx. Iniciales por noche')}
@@ -257,7 +255,7 @@ function pantallaConfig() {
     <p class="suave">Esa persona crea su cuenta en "Soy Administrador" con el mismo correo y acepta la invitación.</p><p class="error" role="alert"></p><button>Invitar Administrador</button></form></section>`;
 }
 const fechaCorta = (f) => f.split('-').reverse().join('-');
-const filasExt = () => exts.map((e, i) => `<div class="fila entre"><span>Noche ${fechaCorta(e.fecha)}, hasta ${fechaCorta(e.hasta.slice(0, 10))} ${e.hasta.slice(11)}</span><button type="button" class="mini" data-a="ext-menos" data-v="${i}">Quitar</button></div>`).join('');
+const filasExt = () => Object.entries(exts).sort().map(([f, h]) => `<div class="fila entre"><span>Noche ${fechaCorta(f)}, hasta ${fechaCorta(h.slice(0, 10))} ${h.slice(11)}</span><button type="button" class="mini" data-a="ext-menos" data-v="${f}">Quitar</button></div>`).join('');
 const vista = (k) => (imagenes[k] ? `<div class="fila"><img class="img" src="${esc(imagenes[k])}" alt="${k}"><button type="button" class="mini" data-a="sin-img" data-v="${k}">Quitar</button></div>` : '<span class="ayuda">Sin imagen</span>');
 function pintarAdmins() {
   const el = $('#admins'); if (!el) return;
@@ -274,9 +272,178 @@ async function reducir(archivo) {
   throw new D.Aviso('La imagen es demasiado pesada.');
 }
 
+
+// ==================== Guardia: vista Bombero ====================
+const yoB = () => ({ ...S.ficha, id: S.cuenta.bomberoId });
+const nocheDe = (f) => S.noches[f] || R.nocheVacia(f);
+const sello = (n, u) => (R.enServicio(n, u) ? '0-9' : '0-8');
+
+function seguirGuardia(id) {
+  const hoy = R.ahora().fecha; S.mes = hoy.slice(0, 7); S.noches = {};
+  subs.bomberos = N.escuchar('bomberos', (l) => { S.bomberos = l; pintar(); }, falla);
+  // Desde la noche anterior al mes en curso: el día 1 la guardia en marcha es del mes pasado.
+  seguirNoches('actual', R.masDias(S.mes + '-01', -1), S.mes + '-31');
+  subs.recibidas = N.escucharDonde('solicitudes', [['destinoId', '==', id], ['estado', '==', 'Pendiente']], (l) => { S.recibidas = l; pintar(); }, falla);
+  subs.enviadas = N.escucharDonde('solicitudes', [['origenId', '==', id], ['visto', '==', false]], (l) => { S.enviadas = l; pintar(); }, falla);
+}
+function seguirNoches(nombre, desde, hasta) {
+  subs['n-' + nombre]?.();
+  subs['n-' + nombre] = N.escucharDonde('noches', [['fecha', '>=', desde], ['fecha', '<=', hasta]], (l) => {
+    for (const n of l) { const { id, ...x } = n; S.noches[n.fecha] = x; }
+    S.listo = true; pintar(); felicitar();
+  }, falla);
+}
+function verMes(d) {
+  S.mes = R.masMeses(S.mes, d);
+  if (S.mes !== R.ahora().fecha.slice(0, 7)) seguirNoches('otro', S.mes + '-01', S.mes + '-31');
+  pintar();
+}
+function verDespachos(fecha) {
+  if (subs['d-' + fecha]) return;
+  subs['d-' + fecha] = N.escucharDonde('despachos', [['fecha', '==', fecha], ['estado', '==', 'Enviado']], (l) => { S.enviados[fecha] = l.sort(porHora); pintar(); }, falla);
+}
+function verBorradores(fecha) {
+  if (subs['b-' + fecha]) return;
+  subs['b-' + fecha] = N.escucharDonde('despachos', [['fecha', '==', fecha], ['creadoPor', '==', S.cuenta.bomberoId]], (l) => { S.borradores[fecha] = l.filter((d) => d.estado === 'Borrador').sort(porHora); pintar(); if (S.hoja === null && $('#despachos')) hojaDespachos(fecha); }, falla);
+}
+// La guardia cruza la medianoche: las horas de la madrugada van después de las de la noche.
+const porHora = (a, b) => { const k = (h) => (h < S.cfg.ventanaInicio ? '1' : '0') + h; return k(a.hora).localeCompare(k(b.hora)); };
+
+const plural = (n, u) => `${n} ${n === 1 ? u : u + 's'}`;
+function resumenMes() {
+  const a = R.ahora(), mes = a.fecha.slice(0, 7), o = S.ficha.obligacion, t = R.cuentaMes(Object.values(S.noches), S.cuenta.bomberoId, mes, a.fecha);
+  const faltan = Math.max(0, o - t.anotadas), quedan = R.diasDelMes(mes) - Number(a.fecha.slice(8)) + 1;
+  return { ...t, o, faltan, guardian: t.hechas >= S.cfg.umbralGuardian, cumplio: o > 0 && t.hechas >= o, riesgo: faltan > 0 && faltan >= quedan - 2, mes };
+}
+const AVISO = { guardian: 'Cumpliste con las guardias de Guardián Permanente durante este mes.', cumplio: 'Cumpliste tu obligación de guardias de este mes.' };
+function felicitar() {
+  if (!S.ficha || !S.listo || S.hoja || $hoja.open) return;
+  const t = resumenMes(), k = t.guardian ? 'guardian' : t.cumplio ? 'cumplio' : ''; if (!k) return;
+  const clave = `g2n-${k}-${S.cuenta.bomberoId}-${t.mes}`;
+  try { if (localStorage.getItem(clave)) return; localStorage.setItem(clave, '1'); } catch { return; }
+  abrirHoja(`${cab(k === 'guardian' ? 'Guardián Permanente' : 'Obligación cumplida')}<p>${AVISO[k]}</p>`);
+}
+
+function inicioBombero() {
+  const nombre = barra(S.ficha.nombre, [S.ficha.cargo, S.ficha.tipo].filter(Boolean).join(' · ')) + '</header>';
+  if (!S.bomberos || !S.listo) return `${nombre}<main><p class="suave">Cargando…</p></main>`;
+  const a = R.ahora(), t = resumenMes(), hoy = R.dotacion(nocheDe(a.fecha), S.bomberos);
+  const av = t.guardian ? ['oro', AVISO.guardian] : t.cumplio ? ['verde', AVISO.cumplio] : t.riesgo ? ['rojo', `Riesgo alto: te ${t.faltan === 1 ? 'falta' : 'faltan'} ${plural(t.faltan, 'guardia')} por anotar y queda poco mes.`] : null;
+  const turno = [R.masDias(a.fecha, -1), a.fecha].filter((f) => R.ventanaDespachos(f, S.cfg, a) && R.dotacion(nocheDe(f), S.bomberos).jefe?.id === S.cuenta.bomberoId);
+  return `${nombre}<main>
+    ${av ? `<p class="franja ${av[0]}" role="status">${av[1]}</p>` : ''}
+    <section class="cuenta"><div><b class="mono">${t.hechas}</b><span>${t.hechas === 1 ? 'guardia hecha' : 'guardias hechas'} este mes</span></div><div><b class="mono">${t.anotadas - t.hechas}</b><span>por hacer, ya ${t.anotadas - t.hechas === 1 ? 'anotada' : 'anotadas'}</span></div>
+      <div>${t.o ? `<b class="mono">${t.faltan}</b><span>por anotar de tu obligación de ${t.o}</span>` : '<span>Sin obligación mensual</span>'}</div></section>
+    ${bandeja()}
+    <section class="bloque"><div class="fila entre"><div><h2>Bombero a Cargo de hoy</h2><p>${hoy.jefe ? `${esc(hoy.jefe.nombre)}${hoy.jefe.cargo ? ` <span class="suave">${esc(hoy.jefe.cargo)}</span>` : ''}` : '<span class="suave">Aún no hay nadie disponible para quedar a cargo.</span>'}</p></div><button class="mini" data-a="dia" data-v="${a.fecha}">Ver noche</button></div>
+      ${turno.map((f) => `<button class="p" data-a="despachos" data-v="${f}">Despachos de tu guardia del ${fechaCorta(f).slice(0, 5)}</button>`).join('')}</section>
+    ${calendario(a.fecha)}</main>`;
+}
+function bandeja() {
+  const res = { Aceptada: ['v', 'aceptó tu reemplazo'], Rechazada: ['r', 'no puede cubrirte'], Cancelada: ['', 'solicitud cancelada'], Pendiente: ['', 'aún no responde'] };
+  const hoy = R.ahora().fecha;
+  const rec = S.recibidas.filter((s) => s.fecha >= hoy), env = S.enviadas.filter((s) => s.estado !== 'Pendiente' || s.fecha >= hoy);
+  if (!rec.length && !env.length) return '';
+  return `<section class="bloque"><h2>Reemplazos</h2>${rec.map((s) => `<div class="pide"><p><b>${esc(s.origenNombre)}</b> te pide que cubras su guardia del <b>${R.fechaLarga(s.fecha)}</b>.</p><div class="fila"><button class="mini p" data-a="aceptar-r" data-v="${esc(s.id)}">Aceptar</button><button class="mini" data-a="rechazar-r" data-v="${esc(s.id)}">No puedo</button></div></div>`).join('')}
+    ${env.map((s) => `<div class="pide"><p><b>${esc(s.destinoNombre)}</b> ${s.estado === 'Cancelada' ? '' : res[s.estado][1]} <span class="et ${res[s.estado][0]}">${s.estado}</span><br><span class="suave">Guardia del ${R.fechaLarga(s.fecha)}</span></p>${s.estado === 'Pendiente' ? `<button class="mini" data-a="cancelar-r" data-v="${esc(s.id)}">Cancelar solicitud</button>` : `<button class="mini" data-a="visto-r" data-v="${esc(s.id)}">Entendido</button>`}</div>`).join('')}</section>`;
+}
+function calendario(hoy) {
+  const [y, m] = S.mes.split('-').map(Number), vacios = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7, total = R.camas(S.cfg);
+  const titulo = new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('es-CL', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  let c = '<i></i>'.repeat(vacios);
+  for (let d = 1; d <= R.diasDelMes(S.mes); d++) {
+    const f = `${S.mes}-${String(d).padStart(2, '0')}`, n = nocheDe(f), o = R.ocupadas(n), mia = !!n.gente[S.cuenta.bomberoId];
+    c += `<button class="d ${f < hoy ? 'pas' : ''} ${f === hoy ? 'hoy' : ''} ${mia ? 'mia' : ''}" data-a="dia" data-v="${f}" aria-label="${R.fechaLarga(f)}, ${o} de ${total} camas ocupadas${mia ? ', estás anotado' : ''}, ${S.cfg.unidades.map((u) => `${u} ${sello(n, u)}`).join(', ')}">
+      <b>${d}</b><span class="mono ${o >= total ? 'lleno' : ''}">${o}/${total}</span>${S.cfg.unidades.map((u) => `<em class="${R.enServicio(n, u) ? 's9' : 's8'}">${esc(u)}·${R.enServicio(n, u) ? 9 : 8}</em>`).join('')}</button>`;
+  }
+  return `<section class="bloque cal"><div class="fila entre"><button class="mini" data-a="mes" data-v="-1" aria-label="Mes anterior">‹</button><h2 class="mes">${titulo}</h2><button class="mini" data-a="mes" data-v="1" aria-label="Mes siguiente">›</button></div>
+    <div class="sem" aria-hidden="true">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((x) => `<span>${x}</span>`).join('')}</div><div class="dias">${c}</div>
+    <p class="ley"><span class="punto"></span> Estás anotado · <span class="mono">4/${total}</span> camas ocupadas · <em class="s9">9</em> unidad 0-9, en servicio · <em class="s8">8</em> unidad 0-8, sin conductor</p></section>`;
+}
+
+const pendienteMia = (f) => S.enviadas.find((s) => s.fecha === f && s.estado === 'Pendiente');
+function hojaDia(f, repintar = false) {
+  const n = nocheDe(f), yo = yoB(), hoy = R.ahora(), { jefe, lista } = R.dotacion(n, S.bomberos), c = S.cfg; verDespachos(f);
+  const libres = (k, t) => `${Math.max(0, t - n[k].length)} de ${t} ${k}`;
+  const mal = R.noPuedeReservar(n, yo, c, hoy.fecha), sol = pendienteMia(f);
+  let accion;
+  if (f < hoy.fecha) accion = `<p class="suave">${n.gente[yo.id] ? 'Estuviste anotado esa noche.' : 'Esta noche ya pasó.'}</p>`;
+  else if (sol) accion = `<p>Le pediste reemplazo a <b>${esc(sol.destinoNombre)}</b> y aún no responde.</p><button data-a="cancelar-r" data-v="${esc(sol.id)}">Cancelar solicitud</button>`;
+  else if (n.gente[yo.id]) accion = `<p><b>Ya estás anotado.</b>${n.gente[yo.id].por ? ` Esta noche le cuenta a ${esc(S.bomberos.find((b) => b.id === n.gente[yo.id].por)?.nombre || 'quien te pidió el reemplazo')}.` : ''}</p><button data-a="buscar-r" data-v="${f}">No podré asistir, buscar reemplazo</button>`;
+  else accion = mal ? `<p>${mal}</p>` : `<button class="p" data-a="reservar" data-v="${f}">Reservar cama</button>`;
+  const uni = (b) => {
+    const suya = c.unidades.filter((u) => n.unidades[u] === b.id);
+    if (suya.length) return `<span class="et v">En servicio: ${esc(suya.join(' y '))}</span>`;
+    if (!b.conductor) return '';
+    if (n.cuartelero) return '<span class="et">Unidades en servicio por 38-2</span>';
+    const puede = b.id === yo.id && f >= hoy.fecha ? b.unidades.filter((u) => !n.unidades[u]) : [];
+    return puede.length ? puede.map((u) => `<button class="mini" data-a="unidad" data-v="${f}|${esc(u)}">Poner ${esc(u)} en servicio</button>`).join('') : '<span class="et">Conductor, no confirma unidad</span>';
+  };
+  const fila = (b) => `<li><div><b>${esc(b.nombre)}</b>${b.cargo ? ` <span class="suave">${esc(b.cargo)}</span>` : ''}<div class="fila chicos">${b === jefe ? '<span class="et a">A Cargo</span>' : ''}${b.calidad === 'Inicial' ? '<span class="et">Inicial</span>' : ''}${b.r.tipo === 'Parcial' ? `<span class="et">Parcial · retiro ${b.r.hora}</span>` : ''}${b.r.de ? `<span class="et">Reemplaza a ${esc(S.bomberos.find((x) => x.id === b.r.de)?.nombre || 'otro bombero')}</span>` : ''}${uni(b)}</div></div><span class="ins">${ins(b.especialidades)}</span></li>`;
+  const des = S.enviados[f] || [], alto = $hoja.scrollTop;
+  abrirHoja(`${cab(`<span class="mes">${R.fechaLarga(f)}</span>`)}
+    <div class="fila">${c.unidades.map((u) => `<span class="et ${R.enServicio(n, u) ? 'v' : 'r'}">${sello(n, u)} ${esc(u)}</span>`).join('')}<span class="suave">Camas libres: ${libres('hombres', c.camasHombres)}, ${libres('mujeres', c.camasMujeres)}</span></div>
+    <div class="accion">${accion}${jefe?.id === yo.id && R.ventanaDespachos(f, c, hoy) ? `<button data-a="despachos" data-v="${f}">Registrar despachos</button>` : ''}</div>
+    <h3>Dotación (${lista.length})</h3>${lista.length ? `<ul class="dota">${lista.map(fila).join('')}</ul>` : '<p class="suave">Nadie se ha anotado.</p>'}
+    ${des.length ? `<h3>Llamados (${des.length})</h3><ul class="dota">${des.map((d) => `<li><div><b class="mono">${d.hora}</b> ${esc(d.clave)} · ${esc(d.unidad)}<br><span class="suave">${esc(d.direccion)}</span></div></li>`).join('')}</ul>` : ''}`, { fecha: f });
+  if (repintar) $hoja.scrollTop = alto;
+}
+function hojaReservar(f) {
+  abrirHoja(`${cab('Reservar cama')}<p>${R.fechaLarga(f)}</p><form data-f="reservar" data-v="${f}"><div class="ops"><label class="op"><input type="radio" name="tipo" value="Completa" checked>Completa</label><label class="op"><input type="radio" name="tipo" value="Parcial">Parcial</label></div>
+    <label id="retiro" hidden>Hora de retiro<input name="hora" type="time"></label><p class="suave">Después de reservar no podrás borrarte: si no puedes asistir, tendrás que conseguir reemplazo.</p><p class="error" role="alert"></p><button class="p">Confirmar reserva</button></form>`);
+}
+function hojaBuscar(f) {
+  const l = R.candidatos(nocheDe(f), S.cuenta.bomberoId, S.bomberos, S.cfg, R.ahora());
+  abrirHoja(`${cab('Buscar reemplazo')}<p>${R.fechaLarga(f)}. Tu reserva sigue activa hasta que alguien acepte.</p><input id="filtro-r" type="search" placeholder="Buscar por nombre" aria-label="Buscar">
+    <p class="error" role="alert"></p>${l.length ? `<ul class="lista" id="cand">${l.map((b) => `<li data-n="${esc(R.normal(b.nombre))}"><button class="item" data-a="pedir" data-v="${f}|${b.id}"><span class="mono">${b.registro}</span><span><b>${esc(b.nombre)}</b><small>${[b.cargo, nocheDe(f).gente[b.id] ? 'Ya anotado esa noche' : ''].filter(Boolean).map(esc).join(' · ')}</small></span><span class="ins">${ins(b.especialidades)}</span></button></li>`).join('')}</ul>` : '<p>No hay nadie que quepa esa noche. Avisa al Administrador.</p>'}`);
+}
+function hojaDespachos(f) {
+  verBorradores(f); verDespachos(f);
+  const fila = (d, env) => `<li><div><b class="mono">${d.hora}</b> ${esc(d.clave)} · ${esc(d.unidad)} <span class="et ${env ? 'v' : ''}">${d.estado}</span><br><span class="suave">${esc(d.direccion)} · OBAC ${esc(d.obacNombre)} · ${plural(d.cantidad, 'bombero')}</span>${env ? '' : `<div class="fila chicos"><button class="mini p" data-a="d-enviar" data-v="${f}|${d.id}">Enviar</button><button class="mini" data-a="d-editar" data-v="${f}|${d.id}">Editar</button><button class="mini peligro" data-a="d-borrar" data-v="${f}|${d.id}">Eliminar</button></div>`}</div></li>`;
+  const b = S.borradores[f] || [], e = S.enviados[f] || [];
+  abrirHoja(`<div id="despachos" hidden></div>${cab('Despachos')}<p>Guardia del ${R.fechaLarga(f)}</p><button class="p" data-a="d-nuevo" data-v="${f}">Agregar llamado</button>
+    ${b.length + e.length ? `<ul class="dota">${[...b.map((d) => fila(d, false)), ...e.map((d) => fila(d, true))].join('')}</ul>` : '<p class="suave">Aún no hay llamados registrados.</p>'}<p class="suave">El borrador solo lo ves tú. Al enviarlo queda visible para todos y ya no se puede cambiar.</p>`);
+}
+function hojaDespacho(f, d) {
+  const c = S.cfg, l = R.dotacion(nocheDe(f), S.bomberos).lista, v = d || { hora: R.ahora().hora, unidad: c.unidades[0], clave: '', direccion: '', obacId: S.cuenta.bomberoId, cantidad: '' };
+  const op = (x, t, s) => `<option value="${esc(x)}" ${x === s ? 'selected' : ''}>${esc(t)}</option>`;
+  abrirHoja(`${cab(d ? 'Editar llamado' : 'Agregar llamado')}<form data-f="despacho" data-v="${f}|${d?.id || ''}"><div class="dos"><label>Hora<input name="hora" type="time" value="${v.hora}" required></label><label>Unidad<select name="unidad">${c.unidades.map((u) => op(u, u, v.unidad)).join('')}</select></label>
+    <label>Clave<select name="clave" required><option value="">Elegir</option>${c.clavesDespacho.map((k) => op(k, k, v.clave)).join('')}</select></label><label>Bomberos que salieron<input name="cantidad" type="number" inputmode="numeric" min="1" max="50" value="${v.cantidad}" required></label></div>
+    <label>Dirección<input name="direccion" maxlength="200" value="${esc(v.direccion)}" required></label><label>OBAC<select name="obacId">${l.map((b) => op(b.id, b.nombre, v.obacId)).join('')}</select></label>
+    <p class="error" role="alert"></p><button class="p">Guardar borrador</button></form>`);
+}
+const solDe = (l, id) => { const s = l.find((x) => x.id === id); if (!s) throw new D.Aviso('Esa solicitud ya cambió. Vuelve a revisar.'); return s; };
+const desp = (v) => { const [f, id] = v.split('|'); return [f, S.borradores[f]?.find((d) => d.id === id)]; };
+const FORM_G = {
+  async reservar(d, f) { await D.reservar(yoB(), f, d.get('tipo'), d.get('hora') || '', S.cfg); hojaDia(f); avisar('Cama reservada.'); },
+  async despacho(d, v) {
+    const [f, previo] = desp(v), b = S.bomberos.find((x) => x.id === d.get('obacId'));
+    const n = { fecha: f, hora: d.get('hora'), unidad: d.get('unidad'), clave: d.get('clave'), direccion: d.get('direccion').trim(), obacId: d.get('obacId'), obacNombre: b?.nombre || '', cantidad: Number(d.get('cantidad')) };
+    const mal = R.validarDespacho(n, S.cfg) || (R.ventanaDespachos(f, S.cfg, R.ahora()) ? '' : 'El plazo para registrar despachos de esa guardia terminó.'); if (mal) throw new D.Aviso(mal);
+    await D.guardarDespacho(n, previo, yoB()); hojaDespachos(f); avisar('Borrador guardado. Falta enviarlo.');
+  }
+};
+const ACC_G = {
+  mes: (v) => verMes(Number(v)), dia: (f) => hojaDia(f), reservar: (f) => hojaReservar(f), 'buscar-r': (f) => hojaBuscar(f),
+  unidad(v) { const [f, u] = v.split('|'); hojaConfirmar(`Poner ${esc(u)} en servicio`, `Quedarás como conductor de ${esc(u)} la noche del ${R.fechaLarga(f)}. No podrás deshacerlo y no quedarás como Bombero a Cargo.`, 'unidad-si', esc(v), 'Confirmar'); },
+  async 'unidad-si'(v) { const [f, u] = v.split('|'); await D.confirmarUnidad(yoB(), f, u); hojaDia(f); avisar(`${u} en servicio.`); },
+  pedir(v) { const [f, id] = v.split('|'); hojaConfirmar('Pedir reemplazo', `Le pedirás a ${esc(buscarB(id).nombre)} que cubra tu guardia del ${R.fechaLarga(f)}. La solicitud le aparecerá al entrar a la app: avísale también por tu cuenta.`, 'pedir-si', esc(v), 'Enviar solicitud'); },
+  async 'pedir-si'(v) { const [f, id] = v.split('|'); if (pendienteMia(f)) throw new D.Aviso('Ya tienes una solicitud pendiente para esa noche.'); await D.pedirReemplazo(yoB(), buscarB(id), f); cerrarHoja(); avisar('Solicitud enviada.'); },
+  async 'cancelar-r'(v) { await D.cancelarSolicitud(solDe(S.enviadas, v)); avisar('Solicitud cancelada.'); },
+  async 'rechazar-r'(v) { await D.rechazarSolicitud(solDe(S.recibidas, v)); avisar('Respuesta enviada.'); },
+  async 'visto-r'(v) { await D.marcarVista(solDe(S.enviadas, v)); },
+  async 'aceptar-r'(v) { const s = solDe(S.recibidas, v), si = await D.aceptarSolicitud(s, yoB(), S.cfg); avisar(si ? 'Aceptaste el reemplazo. Quedaste anotado.' : `${s.origenNombre} ya no está anotado esa noche.`); },
+  despachos: (f) => hojaDespachos(f), 'd-nuevo': (f) => hojaDespacho(f), 'd-editar': (v) => hojaDespacho(...desp(v)),
+  'd-enviar': (v) => hojaConfirmar('Enviar llamado', 'Después de enviarlo no podrás cambiarlo ni eliminarlo.', 'd-enviar-si', v, 'Enviar'),
+  async 'd-enviar-si'(v) { const [f, d] = desp(v); await D.enviarDespacho(d); hojaDespachos(f); avisar('Llamado enviado.'); },
+  'd-borrar': (v) => hojaConfirmar('Eliminar borrador', 'Se borrará este llamado.', 'd-borrar-si', v, 'Eliminar'),
+  async 'd-borrar-si'(v) { const [f, d] = desp(v); await D.eliminarDespacho(d); hojaDespachos(f); avisar('Borrador eliminado.'); }
+};
+
 // ---------- Acciones ----------
 const partir = (t) => [...new Set(t.split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean))];
 const FORM = {
+  ...FORM_G,
   async clave(d) { const c = R.normalClave(d.get('clave')); S.nota = ''; recienEntro = true; try { await N.entrarConClave(c); } catch (e) { recienEntro = false; if (/credential|password|user-not-found/.test(e.code)) throw new D.Aviso('Clave incorrecta.'); throw e; } },
   async admin(d) { S.nota = ''; recienEntro = true; try { await N.entrar(d.get('correo').trim(), d.get('pass')); } catch (e) { recienEntro = false; throw e; } },
   registro: (d) => N.registrar(d.get('correo').trim().toLowerCase(), d.get('pass')),
@@ -308,6 +475,7 @@ const FORM = {
   }
 };
 const ACC = {
+  ...ACC_G,
   salir: () => salir(), cerrar: cerrarHoja, modo: (v) => { S.modo = v; S.nota = ''; pintar(); }, tab: (v) => { S.tab = v; pintar(); scrollTo(0, 0); },
   async recuperar() { const c = $('[name=correo]').value.trim(); if (!c) throw new D.Aviso('Escribe tu correo primero.'); await N.recuperar(c); avisar('Si el correo tiene cuenta, recibirás un enlace.'); },
   async verificado() { const u = await N.revisarVerificacion(); if (!u.verificado) throw new D.Aviso('Aún no aparece confirmado. Abre el enlace del correo.'); alUsuario(u); },
@@ -321,8 +489,8 @@ const ACC = {
   eliminar: (v) => hojaConfirmar('Eliminar bombero', `Se borrará la ficha y la clave de ${esc(buscarB(v).nombre)}. No se puede deshacer. Si solo dejó de asistir, conviene darlo de baja.`, 'borrar', v, 'Eliminar definitivamente'),
   async borrar(v) { await D.eliminarBombero(buscarB(v), S.cuentas); cerrarHoja(); avisar('Bombero eliminado.'); },
   async aplicar() { const a = analisis; await D.importarNomina(a, S.bomberos); cerrarHoja(); avisar(`${a.nuevos.length} nuevos y ${a.cambios.length} actualizados.`); },
-  'ext-mas'() { const e = { fecha: $('#ext-f').value, hasta: $('#ext-h').value }; if (!e.fecha || !e.hasta || e.hasta.slice(0, 10) <= e.fecha) throw new D.Aviso('Elige la noche y un término posterior a esa noche.'); exts = [...exts.filter((x) => x.fecha !== e.fecha), e].sort((a, b) => a.fecha.localeCompare(b.fecha)); $('#exts').innerHTML = filasExt(); avisar('Agregada. Falta guardar la configuración.'); },
-  'ext-menos'(v) { exts = exts.filter((_, i) => i !== Number(v)); $('#exts').innerHTML = filasExt(); },
+  'ext-mas'() { const e = { fecha: $('#ext-f').value, hasta: $('#ext-h').value }; if (!e.fecha || !e.hasta || e.hasta.slice(0, 10) <= e.fecha) throw new D.Aviso('Elige la noche y un término posterior a esa noche.'); exts[e.fecha] = e.hasta; $('#exts').innerHTML = filasExt(); avisar('Agregada. Falta guardar la configuración.'); },
+  'ext-menos'(v) { delete exts[v]; $('#exts').innerHTML = filasExt(); },
   'sin-img'(v) { imagenes[v] = ''; $('#v-' + v).innerHTML = vista(v); },
   'quitar-admin': (v) => hojaConfirmar('Quitar Administrador', `${esc(S.cuentas.find((c) => c.id === v).nombre)} perderá el acceso de inmediato.`, 'quitar-si', v, 'Quitar'),
   async 'quitar-si'(v) { await D.quitarAdmin(S.cuentas.find((c) => c.id === v)); cerrarHoja(); avisar('Administrador quitado.'); },
@@ -340,9 +508,11 @@ addEventListener('submit', async (ev) => {
   const p = $('.error:last-of-type', f); if (p) p.textContent = ''; bt.disabled = true;
   try { await FORM[f.dataset.f](new FormData(f), f.dataset.v, f); } catch (e) { mostrarError(e, f); } finally { bt.disabled = false; }
 });
-addEventListener('input', (ev) => { if (ev.target.id === 'buscar') { S.buscar = ev.target.value; pintarLista(); } });
+addEventListener('input', (ev) => { if (ev.target.id === 'buscar') { S.buscar = ev.target.value; pintarLista(); }
+  if (ev.target.id === 'filtro-r') { const q = R.normal(ev.target.value); document.querySelectorAll('#cand li').forEach((l) => { l.hidden = !l.dataset.n.includes(q); }); } });
 addEventListener('change', async (ev) => {
   const t = ev.target;
+  if (t.name === 'tipo' && t.type === 'radio') { const p = t.value === 'Parcial'; $('#retiro').hidden = !p; $('#retiro input').required = p; }
   if (t.id === 'ver') { S.ver = t.value; pintarLista(); }
   if (t.id === 'excel' && t.files[0]) { $('#previa').innerHTML = ''; $('.error', $hoja).textContent = ''; try { await leerExcel(t.files[0]); } catch (e) { mostrarError(e, $hoja); } }
   if (t.dataset.img && t.files[0]) { try { imagenes[t.dataset.img] = await reducir(t.files[0]); $('#v-' + t.dataset.img).innerHTML = vista(t.dataset.img); } catch (e) { mostrarError(e, t.form); } }
