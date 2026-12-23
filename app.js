@@ -157,7 +157,7 @@ function pintarLista() {
     && (!q || R.normal(b.nombre).includes(q) || String(b.registro).startsWith(q))));
   if (!l.length) { el.innerHTML = `<div class="bloque"><p>${S.bomberos.length ? 'Nadie coincide con esa búsqueda.' : 'La nómina está vacía. Agrega un bombero o importa la lista desde Excel.'}</p></div>`; return; }
   el.innerHTML = `<p class="suave" style="margin-bottom:8px">${l.length} ${l.length === 1 ? 'bombero' : 'bomberos'}</p><ul class="lista">` + l.map((b) => `<li><button class="item ${b.habilitado ? '' : 'baja'}" data-a="ficha" data-v="${b.id}">
-    <span class="mono">${b.registro}</span><span><b>${esc(b.nombre)}</b><small>${[b.cargo, b.tipo, b.calidad === 'Inicial' ? 'Inicial' : '', b.conductor ? 'Conduce ' + b.unidades.join(' y ') : ''].filter(Boolean).map(esc).join(' · ')}</small>
+    <span class="mono">${b.registro}</span><span><b>${esc(b.nombre)}</b><small>${[b.cargo, b.tipo, b.calidad === 'Operativo' ? '' : b.calidad, b.conductor ? 'Conduce ' + b.unidades.join(' y ') : ''].filter(Boolean).map(esc).join(' · ')}</small>
     ${b.habilitado && !tieneClave(b) ? '<span class="et r">Sin clave</span>' : ''}</span><span class="ins">${ins(b.especialidades)}</span></button></li>`).join('') + '</ul>';
 }
 function abrirHoja(html, viva = null) { S.hoja = viva; $hoja.innerHTML = `<div>${html}</div>`; if (!$hoja.open) $hoja.showModal(); $hoja.scrollTop = 0; }
@@ -175,12 +175,11 @@ function hojaEditar(b) {
   const sel = (n, ops) => `<select name="${n}" required>${ops.map(([x, t]) => `<option value="${x}" ${String(v[n]) === String(x) ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
   const chk = (n, x, t) => `<label class="op"><input type="checkbox" name="${n}" value="${esc(x)}" ${v[n].includes(x) ? 'checked' : ''}>${esc(t)}</label>`;
   const c = S.cfg;
-  const oblig = [...new Set([c.grupoAlto, c.grupoBajo, 0])].map((x) => [x, x ? x + ' guardias' : 'Sin obligación']);
   abrirHoja(`${cab(b ? 'Editar ficha' : 'Agregar bombero')}<form data-f="bombero" data-v="${b?.id || ''}">
     <label>Nombre completo<input name="nombre" value="${esc(v.nombre)}" maxlength="100" required></label>
     <div class="dos"><label>N° de registro<input name="registro" type="number" inputmode="numeric" min="1" value="${v.registro}" required></label>
     <label>Sexo${sel('sexo', [['', 'Elegir'], ['M', 'Hombre'], ['F', 'Mujer']])}</label><label>Tipo${sel('tipo', [['Activo', 'Activo'], ['Honorario', 'Honorario']])}</label>
-    <label>Calidad${sel('calidad', [['Operativo', 'Operativo'], ['Inicial', 'Inicial']])}</label><label>Obligación mensual${sel('obligacion', oblig)}</label>
+    <label>Calidad${sel('calidad', R.CALIDADES.map((x) => [x, x]))}</label><label>Obligación mensual<input name="obligacion" type="number" inputmode="numeric" min="0" max="31" value="${v.obligacion}" required></label>
     <label>Cargo<input name="cargo" list="cargos" value="${esc(v.cargo)}" maxlength="60" placeholder="Sin cargo"><datalist id="cargos">${R.CARGOS.map((x) => `<option>${x}</option>`).join('')}</datalist></label></div>
     <div class="campo" role="group" aria-label="Unidades que conduce">Conductor de<div class="ops">${c.unidades.map((u) => chk('unidades', u, u)).join('')}</div><span class="ayuda">Sin marcar = no es conductor.</span></div>
     <div class="campo" role="group" aria-label="Especialidades">Especialidades<div class="ops">${Object.entries(R.ESPECIALIDADES).map(([k, e]) => chk('especialidades', k, e.nombre)).join('')}</div></div>
@@ -215,7 +214,7 @@ async function plantilla() {
   h.getRow(1).eachCell((c) => { c.font = { bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF002060' } }; });
   R.ordenCascada(S.bomberos).sort((a, b) => a.registro - b.registro).forEach((b) => h.addRow([b.registro, b.nombre, b.sexo, b.tipo, b.calidad, b.obligacion, b.cargo, b.unidades.join(', '), b.especialidades.join(', ')]));
   const y = w.addWorksheet('AYUDA'); y.columns = [{ width: 24 }, { width: 70 }];
-  [['Sexo', 'M o F'], ['Tipo', 'Activo u Honorario'], ['Calidad', 'Operativo o Inicial'], ['Obligación', `${S.cfg.grupoAlto}, ${S.cfg.grupoBajo} o 0`], ['Cargo', R.CARGOS.join(', ') + ', otro o vacío'],
+  [['Sexo', 'M o F'], ['Tipo', 'Activo u Honorario'], ['Calidad', 'Operativo, Inicial o Postulante'], ['Obligación', 'Guardias al mes, de 0 a 31. Honorario siempre 0'], ['Cargo', R.CARGOS.join(', ') + ', otro o vacío'],
     ['Unidades que conduce', S.cfg.unidades.join(', ') + ' (vacío si no conduce)'], ['Especialidades', Object.entries(R.ESPECIALIDADES).map(([k, e]) => (k === e.nombre ? k : `${k} = ${e.nombre}`)).join(', ')]].forEach((f) => y.addRow(f));
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([await w.xlsx.writeBuffer()])); a.download = 'Nomina Guardia Nocturna.xlsx'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
@@ -239,7 +238,7 @@ function pantallaConfig() {
   const c = S.cfg, f = S.firma || {}; imagenes = { firma: f.firma || '', timbre: f.timbre || '' }; exts = { ...c.extensiones };
   const num = (n, t, a = '') => `<label>${t}<input name="${n}" type="number" inputmode="numeric" min="0" value="${c[n]}" required>${a && `<span class="ayuda">${a}</span>`}</label>`;
   const hora = (n, t, a = '') => `<label>${t}<input name="${n}" type="time" value="${c[n]}" required>${a && `<span class="ayuda">${a}</span>`}</label>`;
-  return `<h1>Configuración</h1><form data-f="config"><section class="bloque"><h2>Camas y obligación</h2><div class="dos">${num('camasHombres', 'Camas hombres')}${num('camasMujeres', 'Camas mujeres')}${num('maxIniciales', 'Máx. Iniciales por noche')}
+  return `<h1>Configuración</h1><form data-f="config"><section class="bloque"><h2>Camas y obligación</h2><div class="dos">${num('camasHombres', 'Camas hombres')}${num('camasMujeres', 'Camas mujeres')}${num('maxIniciales', 'Máx. Iniciales y Postulantes por noche')}
     ${num('grupoAlto', 'Obligación Grupo 1')}${num('grupoBajo', 'Obligación Grupo 2')}${num('umbralGuardian', 'Guardián Permanente desde')}</div></section>
     <section class="bloque"><h2>Unidades y despachos</h2><label>Unidades<input name="unidades" value="${esc(c.unidades.join(', '))}" required><span class="ayuda">Separadas por coma.</span></label>
     <label>Claves de despacho<textarea name="clavesDespacho" required>${esc(c.clavesDespacho.join(', '))}</textarea></label>
@@ -379,7 +378,7 @@ function hojaDia(f, repintar = false) {
     const puede = b.id === yo.id && f >= hoy.fecha ? b.unidades.filter((u) => !n.unidades[u]) : [];
     return puede.length ? puede.map((u) => `<button class="mini" data-a="unidad" data-v="${f}|${esc(u)}">Poner ${esc(u)} en servicio</button>`).join('') : '<span class="et">Conductor, no confirma unidad</span>';
   };
-  const fila = (b) => `<li><div><b>${esc(b.nombre)}</b>${b.cargo ? ` <span class="suave">${esc(b.cargo)}</span>` : ''}<div class="fila chicos">${b === jefe ? '<span class="et a">A Cargo</span>' : ''}${b.calidad === 'Inicial' ? '<span class="et">Inicial</span>' : ''}${b.r.tipo === 'Parcial' ? `<span class="et">Parcial · retiro ${b.r.hora}</span>` : ''}${b.r.de ? `<span class="et">Reemplaza a ${esc(S.bomberos.find((x) => x.id === b.r.de)?.nombre || 'otro bombero')}</span>` : ''}${uni(b)}</div></div><span class="ins">${ins(b.especialidades)}</span></li>`;
+  const fila = (b) => `<li><div><b>${esc(b.nombre)}</b>${b.cargo ? ` <span class="suave">${esc(b.cargo)}</span>` : ''}<div class="fila chicos">${b === jefe ? '<span class="et a">A Cargo</span>' : ''}${b.calidad && b.calidad !== 'Operativo' ? `<span class="et">${b.calidad}</span>` : ''}${b.r.tipo === 'Parcial' ? `<span class="et">Parcial · retiro ${b.r.hora}</span>` : ''}${b.r.de ? `<span class="et">Reemplaza a ${esc(S.bomberos.find((x) => x.id === b.r.de)?.nombre || 'otro bombero')}</span>` : ''}${uni(b)}</div></div><span class="ins">${ins(b.especialidades)}</span></li>`;
   const des = S.enviados[f] || [], alto = $hoja.scrollTop;
   abrirHoja(`${cab(`<span class="mes">${R.fechaLarga(f)}</span>`)}
     <div class="fila">${c.unidades.map((u) => `<span class="et ${R.enServicio(n, u) ? 'v' : 'r'}">${sello(n, u)} ${esc(u)}</span>`).join('')}<span class="suave">Camas libres: ${libres('hombres', c.camasHombres)}, ${libres('mujeres', c.camasMujeres)}</span></div>
@@ -464,8 +463,8 @@ const FORM = {
     const c = { ...Object.fromEntries(['camasHombres', 'camasMujeres', 'maxIniciales', 'umbralGuardian', 'grupoAlto', 'grupoBajo', 'plazoBorradorH', 'inactividadMin'].map((k) => [k, n(k)])),
       ...Object.fromEntries(['ventanaInicio', 'ventanaFin', 'limiteReemplazo'].map((k) => [k, d.get(k)])), introInforme: d.get('introInforme').trim(), unidades: partir(d.get('unidades').toUpperCase()), clavesDespacho: partir(d.get('clavesDespacho')), extensiones: exts };
     const mal = R.validarConfig(c); if (mal) throw new D.Aviso(mal);
-    const fuera = S.bomberos.filter((b) => ![0, c.grupoAlto, c.grupoBajo].includes(b.obligacion) || b.unidades.some((u) => !c.unidades.includes(u)));
-    if (fuera.length) throw new D.Aviso(`${fuera.length} fichas usan una obligación o unidad que estás quitando (por ejemplo, ${fuera[0].nombre}). Corrígelas primero.`);
+    const fuera = S.bomberos.filter((b) => b.unidades.some((u) => !c.unidades.includes(u)));
+    if (fuera.length) throw new D.Aviso(`${fuera.length} fichas usan una unidad que estás quitando (por ejemplo, ${fuera[0].nombre}). Corrígelas primero.`);
     await D.guardarConfig(c); avisar('Configuración guardada.');
   },
   async firma(d) { await D.guardarFirma({ nombre: d.get('nombre').trim(), cargo: d.get('cargo').trim(), ...imagenes }); avisar('Firma guardada.'); },

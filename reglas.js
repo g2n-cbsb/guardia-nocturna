@@ -12,6 +12,9 @@ export const ESPECIALIDADES = {
   RIT: { nombre: 'RIT', sigla: 'RIT', color: '#C4392E' }
 };
 const TECNICO = { nombre: 'Técnico (R + U + C)', sigla: 'T', color: '#0E7EA3' };
+// De mayor a menor jerarquía. Solo un Operativo puede quedar a cargo; Inicial y Postulante comparten el tope por noche.
+export const CALIDADES = ['Operativo', 'Inicial', 'Postulante'];
+const enFormacion = (b) => b.calidad !== 'Operativo';
 export const CARGOS = ['Capitán', 'Teniente', 'Teniente 2°', 'Teniente 3°'];
 const CASCADA = ['R', 'C', 'T', 'RIT', 'A', 'H'];
 
@@ -54,8 +57,8 @@ export function validarFicha(f, lista, cfg, idPropio = null) {
   if (rep) return `El registro ${f.registro} ya pertenece a ${rep.nombre}.`;
   if (!['M', 'F'].includes(f.sexo)) return 'Indica el sexo (define el cupo de camas).';
   if (!['Activo', 'Honorario'].includes(f.tipo)) return 'El tipo debe ser Activo u Honorario.';
-  if (!['Operativo', 'Inicial'].includes(f.calidad)) return 'La calidad debe ser Operativo o Inicial.';
-  if (![0, cfg.grupoAlto, cfg.grupoBajo].includes(f.obligacion)) return `La obligación mensual debe ser ${cfg.grupoAlto}, ${cfg.grupoBajo} o 0.`;
+  if (!CALIDADES.includes(f.calidad)) return 'La calidad debe ser Operativo, Inicial o Postulante.';
+  if (!Number.isInteger(f.obligacion) || f.obligacion < 0 || f.obligacion > 31) return 'La obligación mensual debe ser un número entre 0 y 31.';
   if (f.tipo === 'Honorario' && f.obligacion !== 0) return 'Un Honorario no tiene obligación mensual: déjala en 0.';
   if (f.unidades.some((u) => !cfg.unidades.includes(u))) return `Las unidades válidas son ${cfg.unidades.join(' y ')}.`;
   if (f.conductor && !f.unidades.length) return 'Marca al menos una unidad para el conductor.';
@@ -77,7 +80,7 @@ export function analizarNomina(filas, lista, cfg) {
       registro: Number(t[0] || NaN), nombre: t[1].replace(/\s+/g, ' '),
       sexo: { m: 'M', masculino: 'M', hombre: 'M', f: 'F', femenino: 'F', mujer: 'F' }[normal(t[2])] || '',
       tipo: { activo: 'Activo', honorario: 'Honorario' }[normal(t[3])] || '',
-      calidad: { operativo: 'Operativo', inicial: 'Inicial' }[normal(t[4])] || '',
+      calidad: { operativo: 'Operativo', inicial: 'Inicial', postulante: 'Postulante' }[normal(t[4])] || '',
       obligacion: t[5] === '' ? 0 : Number(t[5]), cargo: t[6].slice(0, 60),
       conductor: unidades.length > 0, unidades, especialidades: partir(t[8])
     };
@@ -101,7 +104,7 @@ export function validarConfig(c) {
   const ent = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
   const hora = /^([01]\d|2[0-3]):[0-5]\d$/;
   if (!ent(c.camasHombres, 0, 50) || !ent(c.camasMujeres, 0, 50)) return 'Las camas deben ser un número entre 0 y 50.';
-  if (!ent(c.maxIniciales, 0, 20)) return 'El máximo de Iniciales debe estar entre 0 y 20.';
+  if (!ent(c.maxIniciales, 0, 20)) return 'El máximo de Iniciales y Postulantes debe estar entre 0 y 20.';
   if (!ent(c.umbralGuardian, 1, 31)) return 'El umbral de Guardián Permanente debe estar entre 1 y 31.';
   if (!ent(c.grupoAlto, 1, 31) || !ent(c.grupoBajo, 1, 31) || c.grupoAlto <= c.grupoBajo) return 'La obligación del Grupo 1 debe ser mayor que la del Grupo 2.';
   if (!c.unidades.length || c.unidades.length > 6) return 'Escribe entre 1 y 6 unidades.';
@@ -143,7 +146,7 @@ export const enServicio = (n, u) => n.cuartelero || !!n.unidades[u];
 export function sinCupo(n, b, c, sale = null) {
   const cuenta = (l) => l.filter((x) => x !== sale && x !== b.id).length;
   if (cuenta(n[lista(b)]) >= (b.sexo === 'M' ? c.camasHombres : c.camasMujeres)) return `No quedan camas de ${b.sexo === 'M' ? 'hombres' : 'mujeres'} esa noche.`;
-  if (b.calidad === 'Inicial' && cuenta(n.iniciales) >= c.maxIniciales) return 'Ya hay un Bombero Inicial esa noche.';
+  if (enFormacion(b) && cuenta(n.iniciales) >= c.maxIniciales) return 'Ya se completó el cupo de Iniciales y Postulantes esa noche.';
   return '';
 }
 export function noPuedeReservar(n, b, c, hoy) {
@@ -154,16 +157,17 @@ export function noPuedeReservar(n, b, c, hoy) {
 }
 export function conReserva(n, b, tipo, hora) {
   const l = lista(b), { [b.id]: _, ...salio } = n.salio;
-  return { ...n, [l]: [...n[l], b.id], iniciales: b.calidad === 'Inicial' ? [...n.iniciales, b.id] : n.iniciales, salio,
+  return { ...n, [l]: [...n[l], b.id], iniciales: enFormacion(b) ? [...n.iniciales, b.id] : n.iniciales, salio,
     gente: { ...n.gente, [b.id]: { tipo, hora: tipo === 'Parcial' ? hora : '', de: null, por: null } } };
 }
 
-// Bombero a Cargo: el fijado a mano; si no, el oficial de mayor cargo; si no, el más antiguo. Quien conduce no queda a cargo.
+// Bombero a Cargo: el fijado a mano; si no, el oficial de mayor cargo; si no, el más antiguo. Quien conduce, un Inicial o un Postulante no quedan a cargo.
 const rangoCargo = (b) => { const i = CARGOS.findIndex((c) => normal(c) === normal(b.cargo)); return i < 0 ? CARGOS.length : i; };
-const porMando = (a, b) => rangoCargo(a) - rangoCargo(b) || a.registro - b.registro;
+const rangoCalidad = (b) => Math.max(0, CALIDADES.indexOf(b.calidad));
+const porMando = (a, b) => rangoCalidad(a) - rangoCalidad(b) || rangoCargo(a) - rangoCargo(b) || a.registro - b.registro;
 export function dotacion(n, bomberos) {
   const l = Object.keys(n.gente).map((id) => ({ ...(bomberos.find((b) => b.id === id) || { id, nombre: 'Bombero eliminado', registro: 1e9, cargo: '', calidad: '', unidades: [], especialidades: [] }), r: n.gente[id] })).sort(porMando);
-  const libres = l.filter((b) => b.registro < 1e9 && !tieneUnidad(n, b.id));
+  const libres = l.filter((b) => b.registro < 1e9 && b.calidad === 'Operativo' && !tieneUnidad(n, b.id));
   const jefe = libres.find((b) => b.id === n.aCargoManual) || libres[0] || null;
   return { jefe, lista: jefe ? [jefe, ...l.filter((b) => b !== jefe)] : l };
 }
@@ -185,7 +189,7 @@ export function conReemplazo(n, origen, b) {
   const { [origen]: sale, ...gente } = n.gente, estaba = gente[b.id], l = lista(b);
   const { [b.id]: _, ...salio } = n.salio;
   const q = (x) => x.filter((id) => id !== origen), mas = (x, si) => (si && !x.includes(b.id) ? [...x, b.id] : x);
-  return { ...n, hombres: mas(q(n.hombres), l === 'hombres'), mujeres: mas(q(n.mujeres), l === 'mujeres'), iniciales: mas(q(n.iniciales), b.calidad === 'Inicial'),
+  return { ...n, hombres: mas(q(n.hombres), l === 'hombres'), mujeres: mas(q(n.mujeres), l === 'mujeres'), iniciales: mas(q(n.iniciales), enFormacion(b)),
     gente: { ...gente, [b.id]: estaba ? { ...estaba, por: origen } : { tipo: sale.tipo, hora: sale.hora, de: origen, por: null } },
     salio: { ...salio, [origen]: { estado: 'Reemplazada', por: b.id } },
     unidades: Object.fromEntries(Object.entries(n.unidades).filter(([, id]) => id !== origen)),

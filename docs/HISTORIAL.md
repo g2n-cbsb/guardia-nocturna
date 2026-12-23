@@ -25,7 +25,8 @@ Reemplaza a asistenciag2n.netlify.app: reservas de cama, dotación, conductores,
 - **Cambio de clave:** se crea una cuenta nueva y se borra el vínculo de la anterior. La cuenta vieja queda sin acceso en Authentication; se puede borrar a mano desde la consola.
 - Sesión: se cierra tras 4 minutos sin uso (ajustable; 0 = nunca).
 - El bombero no cancela su reserva: pide reemplazo. No hay perfil Oficial de solo lectura.
-- Un Honorario siempre tiene obligación 0.
+- Un Honorario siempre tiene obligación 0. La obligación puede ser cualquier número de 0 a 31 (hay reducciones autorizadas); falta definir en qué grupo del informe va quien no tiene 8, 2 ni 0.
+- Calidad: Operativo, Inicial o Postulante, en ese orden de jerarquía. Inicial y Postulante comparten el tope por noche (1, ajustable) y nunca quedan a cargo.
 - Lista de bomberos: se ordena por la primera especialidad que tenga en R, C, T, RIT, A, H y luego por antigüedad.
 - Importar Excel reconoce por número de registro, nunca elimina y muestra los cambios antes de grabar.
 - Bitácora: a los eventos de la especificación se sumaron los de nómina, claves, configuración y administradores.
@@ -62,6 +63,7 @@ Reemplaza a asistenciag2n.netlify.app: reservas de cama, dotación, conductores,
 | 2026-12-23 | Fase 1: ingreso, nómina, claves, importación desde Excel, Configuración, firma y Administradores. Probada con datos simulados. |
 | 2026-12-23 | Conexión con el proyecto de Firebase. |
 | 2026-12-23 | Fase 2: calendario, reservas, dotación, Bombero a Cargo, unidades, reemplazos y despachos. Hay que publicar las reglas nuevas. |
+| 2026-12-23 | Calidad Postulante, obligación libre y solo Operativos a cargo. |
 
 ## 7. Pendientes
 - Probar la fase 2 en el proyecto real con bomberos inventados.

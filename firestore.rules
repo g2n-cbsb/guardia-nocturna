@@ -128,7 +128,7 @@ service cloud.firestore {
         return d.keys().hasOnly(['nombre', 'registro', 'sexo', 'tipo', 'calidad', 'obligacion', 'cargo', 'conductor',
             'unidades', 'especialidades', 'habilitado'])
           && texto(d.nombre, 3, 100) && entero(d.registro, 1, 999999)
-          && d.sexo in ['M', 'F'] && d.tipo in ['Activo', 'Honorario'] && d.calidad in ['Operativo', 'Inicial']
+          && d.sexo in ['M', 'F'] && d.tipo in ['Activo', 'Honorario'] && d.calidad in ['Operativo', 'Inicial', 'Postulante']
           && entero(d.obligacion, 0, 31) && texto(d.cargo, 0, 60) && d.conductor is bool
           && d.unidades is list && d.especialidades is list && d.habilitado is bool;
       }
@@ -155,19 +155,19 @@ service cloud.firestore {
         return (g.tipo == 'Completa' && g.hora == '') || (g.tipo == 'Parcial' && g.hora.matches('^[0-2][0-9]:[0-5][0-9]$'));
       }
       function reservaMia(g) { return g.keys().hasOnly(['tipo', 'hora', 'de', 'por']) && puesto(g) && g.de == null && g.por == null; }
-      // Cupo de camas por sexo y tope de Iniciales. "antes" permite un cambio cuando el Administrador ya había pasado el tope.
+      // Cupo de camas por sexo y tope de Iniciales y Postulantes. "antes" permite un cambio cuando el Administrador ya había pasado el tope.
       function cabe(f, n, antes, antesI) {
         return (f.sexo == 'M'
             ? (n.hombres.size() <= param('camasHombres', 8) || n.hombres.size() <= antes)
             : (n.mujeres.size() <= param('camasMujeres', 5) || n.mujeres.size() <= antes))
-          && (f.calidad != 'Inicial' || n.iniciales.size() <= param('maxIniciales', 1) || n.iniciales.size() <= antesI);
+          && (f.calidad == 'Operativo' || n.iniciales.size() <= param('maxIniciales', 1) || n.iniciales.size() <= antesI);
       }
 
       // 1) Primera reserva de la noche.
       function estrena() {
         let y = yo(); let f = miFicha(); let n = request.resource.data;
         return n.gente.keys().hasOnly([y]) && reservaMia(n.gente[y]) && cabe(f, n, 0, 0)
-          && n.hombres == mio(y, f.sexo == 'M') && n.mujeres == mio(y, f.sexo == 'F') && n.iniciales == mio(y, f.calidad == 'Inicial')
+          && n.hombres == mio(y, f.sexo == 'M') && n.mujeres == mio(y, f.sexo == 'F') && n.iniciales == mio(y, f.calidad != 'Operativo')
           && n.salio.size() == 0 && n.unidades.size() == 0 && n.cuartelero == false && n.aCargoManual == null;
       }
       function cambia() {
@@ -183,7 +183,7 @@ service cloud.firestore {
           && n.gente.diff(v.gente).affectedKeys().hasOnly([y]) && reservaMia(n.gente[y])
           && n.salio.diff(v.salio).affectedKeys().hasOnly([y]) && !(y in n.salio)
           && n.hombres == v.hombres.concat(mio(y, f.sexo == 'M')) && n.mujeres == v.mujeres.concat(mio(y, f.sexo == 'F'))
-          && n.iniciales == v.iniciales.concat(mio(y, f.calidad == 'Inicial')) && cabe(f, n, 0, 0);
+          && n.iniciales == v.iniciales.concat(mio(y, f.calidad != 'Operativo')) && cabe(f, n, 0, 0);
       }
       // 3) El conductor pone una unidad en servicio. No la puede retirar.
       function conduce(y, f, n, v) {
@@ -205,7 +205,7 @@ service cloud.firestore {
           && n.gente.diff(v.gente).affectedKeys().hasOnly([o, y])
           && n.salio.diff(v.salio).affectedKeys().hasOnly([o, y]) && !(y in n.salio) && n.salio[o] == {'estado': 'Reemplazada', 'por': y}
           && listaBien(n.hombres, v.hombres, y, o, f.sexo == 'M') && listaBien(n.mujeres, v.mujeres, y, o, f.sexo == 'F')
-          && listaBien(n.iniciales, v.iniciales, y, o, f.calidad == 'Inicial')
+          && listaBien(n.iniciales, v.iniciales, y, o, f.calidad != 'Operativo')
           && cabe(f, n, f.sexo == 'M' ? v.hombres.size() : v.mujeres.size(), v.iniciales.size())
           && (estaba
             ? (v.gente[y].por == null && n.gente[y].diff(v.gente[y]).affectedKeys().hasOnly(['por'])
@@ -262,9 +262,9 @@ service cloud.firestore {
           && texto(d().obacId, 1, 60) && texto(d().obacNombre, 3, 100) && entero(d().cantidad, 1, 50)
           && d().estado in ['Borrador', 'Enviado'];
       }
-      // Anotado esa noche, sin unidad a cargo y dentro del plazo.
+      // Operativo anotado esa noche, sin unidad a cargo y dentro del plazo.
       function puede(f) {
-        return ventana(f) && yo() in get(nocheRuta(f)).data.gente && !(yo() in get(nocheRuta(f)).data.unidades.values());
+        return ventana(f) && miFicha().calidad == 'Operativo' && yo() in get(nocheRuta(f)).data.gente && !(yo() in get(nocheRuta(f)).data.unidades.values());
       }
       function borradorMio() { return bombero() && a().estado == 'Borrador' && a().creadoPor == yo() && puede(a().fecha); }
       allow read: if admin() || (bombero() && (resource.data.estado == 'Enviado' || resource.data.creadoPor == yo()));
