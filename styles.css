@@ -1,0 +1,46 @@
+:root { --fondo:#F3F6FA; --papel:#fff; --tinta:#16203A; --suave:#56617A; --linea:#D9E0EB; --azul:#3450D6; --verde:#1E8E5A; --rojo:#C4392E; --celeste:#0E7EA3; --oro:#8A6100;
+  --titulo:'Space Grotesk',Inter,system-ui,sans-serif; --mono:'JetBrains Mono',ui-monospace,monospace; color-scheme:light }
+* { box-sizing:border-box }
+body { margin:0; background:var(--fondo); color:var(--tinta); font:16px/1.45 Inter,system-ui,sans-serif; -webkit-text-size-adjust:100% }
+h1,h2,h3 { font-family:var(--titulo); line-height:1.2; margin:0; text-wrap:balance }
+h1 { font-size:1.4rem } h2 { font-size:1.15rem } h3 { font-size:1rem }
+p { margin:0 } .suave { color:var(--suave); font-size:.92rem } .mono { font-family:var(--mono); font-variant-numeric:tabular-nums }
+main { max-width:760px; margin:0 auto; padding:16px 16px 48px; display:grid; gap:16px }
+main.centro { min-height:100dvh; align-content:center; max-width:400px }
+.demo { background:#FFF3CF; color:#5B4100; text-align:center; padding:8px 16px; font-size:.86rem; font-weight:600 }
+button { font:600 1rem Inter,system-ui,sans-serif; min-height:46px; padding:0 18px; border-radius:10px; border:1px solid var(--linea); background:var(--papel); color:var(--tinta); cursor:pointer }
+button.p { background:var(--azul); border-color:var(--azul); color:#fff } button.peligro { color:var(--rojo); border-color:#E7BDB9 }
+button.enlace { border:0; background:none; color:var(--azul); padding:0 6px; min-height:44px } button:disabled { opacity:.55; cursor:default }
+button.mini { min-height:44px; padding:0 14px; font-size:.92rem }
+:focus-visible { outline:3px solid #9FB0F5; outline-offset:2px }
+label,.campo { display:grid; gap:6px; font-weight:600; font-size:.92rem; min-width:0 }
+input,select,textarea { font:500 16px Inter,system-ui,sans-serif; width:100%; min-height:46px; padding:10px 12px; border:1px solid #B9C4D6; border-radius:10px; background:#fff; color:var(--tinta) }
+textarea { min-height:110px; resize:vertical } input[type=checkbox],input[type=radio] { width:20px; min-height:20px; height:20px; margin:0; accent-color:var(--azul); flex:none }
+input.clave { font-family:var(--mono); letter-spacing:.08em; text-align:center; font-size:1.2rem }
+.ayuda { font-weight:400; color:var(--suave); font-size:.86rem }
+form { display:grid; gap:14px } .dos { display:grid; gap:14px; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)) }
+.portada { display:grid; justify-items:center; text-align:center; gap:6px; margin-bottom:8px } .portada img { width:104px; height:104px; object-fit:contain }
+.error { color:var(--rojo); font-weight:600; font-size:.92rem } .error:empty { display:none }
+header { position:sticky; top:0; z-index:5; background:var(--papel); border-bottom:1px solid var(--linea) }
+.barra { max-width:760px; margin:0 auto; padding:10px 16px; display:flex; align-items:center; gap:12px } .barra img { width:40px; height:40px; object-fit:contain }
+.barra div { flex:1; min-width:0 } .barra b { display:block; font-family:var(--titulo); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+nav { max-width:760px; margin:0 auto; padding:0 16px; display:flex; gap:6px; overflow-x:auto }
+nav button { border:0; background:none; border-radius:0; border-bottom:3px solid transparent; color:var(--suave); padding:0 10px } nav button[aria-current] { color:var(--azul); border-color:var(--azul) }
+.bloque { background:var(--papel); border:1px solid var(--linea); border-radius:14px; padding:16px; display:grid; gap:14px; min-width:0 }
+.fila { display:flex; gap:10px; align-items:center; flex-wrap:wrap } .fila>.crece { flex:1; min-width:180px } .entre { justify-content:space-between }
+.lista { list-style:none; margin:0; padding:0; background:var(--papel); border:1px solid var(--linea); border-radius:14px; overflow:hidden }
+.lista li+li { border-top:1px solid var(--linea) }
+.item { width:100%; min-height:64px; height:auto; border:0; border-radius:0; background:none; text-align:left; display:grid; grid-template-columns:52px 1fr auto; gap:10px; align-items:center; padding:10px 14px; font-weight:500 }
+.item:hover { background:#F7F9FD } .item .mono { color:var(--suave); font-size:.95rem } .item b { display:block; overflow-wrap:anywhere } .item small { color:var(--suave); font-size:.84rem }
+.item.baja b { color:var(--suave); text-decoration:line-through }
+.ins { display:flex; gap:4px; flex-wrap:wrap; justify-content:flex-end; max-width:110px }
+.in { color:#fff; font:600 .76rem var(--mono); min-width:26px; height:24px; padding:0 6px; border-radius:6px; display:inline-grid; place-items:center }
+.et { font-size:.78rem; font-weight:600; padding:2px 8px; border-radius:6px; background:#E9EEF7; color:var(--suave) } .et.v { background:#E2F4EA; color:#14683F } .et.r { background:#FBE9E7; color:#9F2A21 }
+.datos { display:grid; grid-template-columns:auto 1fr; gap:8px 18px; margin:0 } .datos dt { color:var(--suave) } .datos dd { margin:0; font-weight:600; text-align:right }
+dialog { border:0; padding:0; width:100%; max-width:600px; margin:auto auto 0; max-height:92dvh; border-radius:18px 18px 0 0; color:var(--tinta); background:var(--papel); overflow:auto; overscroll-behavior:contain }
+dialog::backdrop { background:rgba(15,24,48,.5) } dialog>div { padding:18px 18px calc(22px + env(safe-area-inset-bottom)); display:grid; gap:16px }
+@media (min-width:640px) { dialog { margin:auto; border-radius:18px } }
+.ops { display:flex; flex-wrap:wrap; gap:8px } .op { display:flex; align-items:center; gap:8px; border:1px solid var(--linea); border-radius:10px; padding:0 12px; min-height:44px; font-weight:500; font-size:.92rem; cursor:pointer } .op:has(:checked) { border-color:var(--azul); background:#EEF1FD }
+.entrega { background:#EEF1FD; border-radius:12px; padding:18px; text-align:center; font:600 1.7rem var(--mono); letter-spacing:.1em; user-select:all; overflow-wrap:anywhere }
+.img { max-width:180px; max-height:90px; border:1px solid var(--linea); border-radius:8px; background:#fff }
+#aviso { position:fixed; left:16px; right:16px; bottom:20px; margin:auto; width:fit-content; max-width:calc(100vw - 32px); background:var(--tinta); color:#fff; padding:12px 18px; border-radius:10px; font-weight:600; z-index:9 } #aviso:empty { display:none }

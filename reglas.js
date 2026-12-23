@@ -1,0 +1,122 @@
+// Reglas de negocio puras: sin pantalla y sin base de datos.
+// Las usan por igual la vista Bombero y el panel Administrador.
+
+export const ESPECIALIDADES = {
+  DET: { nombre: 'DET', sigla: 'DET', color: '#6B7280' },
+  R: { nombre: 'Rescate Vehicular', sigla: 'R', color: '#3450D6' },
+  H: { nombre: 'Operador Haz-Mat', sigla: 'H', color: '#1E8E5A' },
+  U: { nombre: 'Rescate Urbano', sigla: 'U', color: '#0E7EA3' },
+  F: { nombre: 'Forestal', sigla: 'F', color: '#8A6A00' },
+  C: { nombre: 'Rescate en altura', sigla: 'C', color: '#7A3FB5' },
+  A: { nombre: 'Rescate Agreste', sigla: 'A', color: '#5F6B1E' },
+  RIT: { nombre: 'RIT', sigla: 'RIT', color: '#C4392E' }
+};
+const TECNICO = { nombre: 'Técnico (R + U + C)', sigla: 'T', color: '#0E7EA3' };
+export const CARGOS = ['Capitán', 'Teniente', 'Teniente 2°', 'Teniente 3°'];
+const CASCADA = ['R', 'C', 'T', 'RIT', 'A', 'H'];
+
+export const CONFIG_INICIAL = {
+  camasHombres: 8, camasMujeres: 5, maxIniciales: 1, umbralGuardian: 20,
+  grupoAlto: 8, grupoBajo: 2, unidades: ['Q2', 'RX2'],
+  clavesDespacho: ['10-0-1', '10-0-2', '10-0-3', '10-0-4', '10-0-5', '10-1-1', '10-1-2', '10-1-3', '10-1-4',
+    '10-2-1', '10-2-2', '10-3-1', '10-3-2', '10-3-3', '10-3-4', '10-3-5', '10-3-6', '10-3-7', '10-3-8', '10-3-9', '10-3-10',
+    '10-4-1', '10-4-2', '10-4-3', '10-4-4', '10-4-5', '10-5', '10-6-1', '10-6-2', '10-6-3', '10-7-1', '10-7-2', '10-8',
+    '10-9-1', '10-9-2', '10-9-3', '10-9-4', '10-9-5', '10-10', '10-11', '10-12', '10-13', '10-15'],
+  ventanaInicio: '21:00', ventanaFin: '21:00', plazoBorradorH: 24, limiteReemplazo: '23:00',
+  inactividadMin: 4, introInforme: '', extensiones: []
+};
+
+export const normal = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+export const normalClave = (t) => String(t ?? '').trim().toLowerCase();
+
+// Quien tiene R + U + C se muestra con una sola insignia "T".
+export function insignias(esp = []) {
+  const tec = ['R', 'U', 'C'].every((e) => esp.includes(e));
+  const resto = Object.keys(ESPECIALIDADES).filter((e) => esp.includes(e) && !(tec && ['R', 'U', 'C'].includes(e)));
+  return [...(tec ? [TECNICO] : []), ...resto.map((e) => ESPECIALIDADES[e])];
+}
+const porAntiguedad = (a, b) => a.registro - b.registro;
+export function ordenCascada(lista) {
+  const rango = (b) => {
+    const i = insignias(b.especialidades).map((x) => CASCADA.indexOf(x.sigla)).filter((n) => n >= 0);
+    return i.length ? Math.min(...i) : CASCADA.length;
+  };
+  return [...lista].sort((a, b) => rango(a) - rango(b) || porAntiguedad(a, b));
+}
+export const registroSugerido = (lista) => lista.reduce((m, b) => Math.max(m, b.registro), 0) + 1;
+
+// Devuelve el primer problema de la ficha, o '' si está correcta.
+export function validarFicha(f, lista, cfg, idPropio = null) {
+  if (!f.nombre || f.nombre.length < 3) return 'Escribe el nombre completo.';
+  if (f.nombre.length > 100) return 'El nombre es demasiado largo.';
+  if (!Number.isInteger(f.registro) || f.registro < 1) return 'El número de registro debe ser un número entero mayor que 0.';
+  const rep = lista.find((b) => b.id !== idPropio && b.registro === f.registro);
+  if (rep) return `El registro ${f.registro} ya pertenece a ${rep.nombre}.`;
+  if (!['M', 'F'].includes(f.sexo)) return 'Indica el sexo (define el cupo de camas).';
+  if (!['Activo', 'Honorario'].includes(f.tipo)) return 'El tipo debe ser Activo u Honorario.';
+  if (!['Operativo', 'Inicial'].includes(f.calidad)) return 'La calidad debe ser Operativo o Inicial.';
+  if (![0, cfg.grupoAlto, cfg.grupoBajo].includes(f.obligacion)) return `La obligación mensual debe ser ${cfg.grupoAlto}, ${cfg.grupoBajo} o 0.`;
+  if (f.tipo === 'Honorario' && f.obligacion !== 0) return 'Un Honorario no tiene obligación mensual: déjala en 0.';
+  if (f.unidades.some((u) => !cfg.unidades.includes(u))) return `Las unidades válidas son ${cfg.unidades.join(' y ')}.`;
+  if (f.conductor && !f.unidades.length) return 'Marca al menos una unidad para el conductor.';
+  if (f.especialidades.some((e) => !ESPECIALIDADES[e])) return 'Hay una especialidad que no existe.';
+  return '';
+}
+
+export const COLUMNAS = ['Registro', 'Nombre', 'Sexo', 'Tipo', 'Calidad', 'Obligación', 'Cargo', 'Unidades que conduce', 'Especialidades'];
+// Convierte las filas de la planilla en fichas nuevas, cambios y errores. No graba nada.
+export function analizarNomina(filas, lista, cfg) {
+  const r = { nuevos: [], cambios: [], iguales: 0, errores: [] };
+  const vistos = new Map();
+  const partir = (t) => String(t ?? '').split(/[,;/+\s]+/).map((x) => x.trim().toUpperCase()).filter(Boolean);
+  for (const { n, c } of filas) {
+    const t = c.map((x) => String(x ?? '').trim());
+    if (!t.some(Boolean)) continue;
+    const unidades = partir(t[7]).filter((u) => u !== 'NO');
+    const f = {
+      registro: Number(t[0] || NaN), nombre: t[1].replace(/\s+/g, ' '),
+      sexo: { m: 'M', masculino: 'M', hombre: 'M', f: 'F', femenino: 'F', mujer: 'F' }[normal(t[2])] || '',
+      tipo: { activo: 'Activo', honorario: 'Honorario' }[normal(t[3])] || '',
+      calidad: { operativo: 'Operativo', inicial: 'Inicial' }[normal(t[4])] || '',
+      obligacion: t[5] === '' ? 0 : Number(t[5]), cargo: t[6].slice(0, 60),
+      conductor: unidades.length > 0, unidades, especialidades: partir(t[8])
+    };
+    const previo = lista.find((b) => b.registro === f.registro);
+    let error = validarFicha(f, lista, cfg, previo?.id);
+    if (!error && vistos.has(f.registro)) error = `El registro ${f.registro} está repetido (también en la fila ${vistos.get(f.registro)}).`;
+    if (error) { r.errores.push({ n, nombre: f.nombre || '(sin nombre)', error }); continue; }
+    vistos.set(f.registro, n);
+    if (!previo) { r.nuevos.push(f); continue; }
+    const dif = Object.keys(f).filter((k) => {
+      const a = Array.isArray(f[k]) ? [...f[k]].sort().join() : f[k];
+      const b = Array.isArray(previo[k]) ? [...previo[k]].sort().join() : previo[k];
+      return a !== b;
+    });
+    if (dif.length) r.cambios.push({ id: previo.id, antes: previo.nombre, f, dif }); else r.iguales++;
+  }
+  return r;
+}
+
+export function validarConfig(c) {
+  const ent = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
+  const hora = /^([01]\d|2[0-3]):[0-5]\d$/;
+  if (!ent(c.camasHombres, 0, 50) || !ent(c.camasMujeres, 0, 50)) return 'Las camas deben ser un número entre 0 y 50.';
+  if (!ent(c.maxIniciales, 0, 20)) return 'El máximo de Iniciales debe estar entre 0 y 20.';
+  if (!ent(c.umbralGuardian, 1, 31)) return 'El umbral de Guardián Permanente debe estar entre 1 y 31.';
+  if (!ent(c.grupoAlto, 1, 31) || !ent(c.grupoBajo, 1, 31) || c.grupoAlto <= c.grupoBajo) return 'La obligación del Grupo 1 debe ser mayor que la del Grupo 2.';
+  if (!c.unidades.length || c.unidades.length > 6) return 'Escribe entre 1 y 6 unidades.';
+  if (!c.clavesDespacho.length) return 'Escribe al menos una clave de despacho.';
+  if (![c.ventanaInicio, c.ventanaFin, c.limiteReemplazo].every((h) => hora.test(h))) return 'Revisa las horas.';
+  if (!ent(c.plazoBorradorH, 1, 240)) return 'El plazo del borrador debe estar entre 1 y 240 horas.';
+  if (!ent(c.inactividadMin, 0, 1440)) return 'El cierre por inactividad debe estar entre 0 y 1.440 minutos.';
+  if (c.extensiones.some((e) => !/^\d{4}-\d\d-\d\d$/.test(e.fecha) || !/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(e.hasta) || e.hasta.slice(0, 10) <= e.fecha)) return 'Cada extensión necesita la noche de guardia y un término posterior a esa noche.';
+  return '';
+}
+
+// Clave fácil de dictar: sin letras ni números que se confundan (0/o, 1/l/i).
+export function generarClave() {
+  const abc = 'abcdefghjkmnpqrstuvwxyz23456789';
+  let s = '';
+  while (s.length < 8) { const n = crypto.getRandomValues(new Uint8Array(1))[0]; if (n < 248) s += abc[n % 31]; }
+  return s;
+}

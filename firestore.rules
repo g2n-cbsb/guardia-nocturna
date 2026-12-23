@@ -1,0 +1,143 @@
+rules_version = '2';
+
+// Reglas de seguridad · Guardia Nocturna "Berta Cheul de Chain"
+// Se pegan en Firebase → Firestore Database → Reglas → Publicar.
+// Fase 1: ingreso, nómina, cuentas y Configuración. Todo lo que no aparece aquí está prohibido.
+service cloud.firestore {
+  match /databases/{db}/documents {
+
+    function sesion() { return request.auth != null; }
+    function miCuentaRuta() { return /databases/$(db)/documents/cuentas/$(request.auth.uid); }
+    function inicialRuta() { return /databases/$(db)/documents/config/inicial; }
+    function miCorreo() { return request.auth.token.email.lower(); }
+    function correoConfirmado() { return sesion() && request.auth.token.email_verified == true; }
+    function conCuenta() { return sesion() && exists(miCuentaRuta()); }
+    function miCuenta() { return get(miCuentaRuta()).data; }
+    function miFicha() { return get(/databases/$(db)/documents/bomberos/$(miCuenta().bomberoId)).data; }
+
+    function admin() {
+      return correoConfirmado() && conCuenta() && miCuenta().rol == 'admin' && miCuenta().activo == true;
+    }
+    // Un bombero dado de baja pierde el acceso de inmediato.
+    function bombero() {
+      return conCuenta() && miCuenta().rol == 'bombero' && miCuenta().activo == true && miFicha().habilitado == true;
+    }
+    function miembro() { return admin() || bombero(); }
+    function autorValido(nombre) {
+      return (admin() && nombre == miCuenta().nombre) || (bombero() && nombre == miFicha().nombre);
+    }
+    function texto(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+    function entero(v, min, max) { return v is int && v >= min && v <= max; }
+
+    // ---- Configuración ----
+    // Marca del primer Administrador: se crea una sola vez.
+    match /config/inicial {
+      allow get: if sesion();
+      allow create: if correoConfirmado()
+        && request.resource.data.keys().hasOnly(['por', 'en'])
+        && request.resource.data.por == request.auth.uid
+        && request.resource.data.en == request.time
+        && existsAfter(miCuentaRuta()) && getAfter(miCuentaRuta()).data.rol == 'admin';
+    }
+    match /config/general {
+      allow get: if miembro();
+      allow create, update: if admin()
+        && request.resource.data.keys().hasOnly(['camasHombres', 'camasMujeres', 'maxIniciales', 'umbralGuardian',
+          'grupoAlto', 'grupoBajo', 'unidades', 'clavesDespacho', 'ventanaInicio', 'ventanaFin', 'plazoBorradorH',
+          'limiteReemplazo', 'inactividadMin', 'introInforme', 'extensiones'])
+        && entero(request.resource.data.camasHombres, 0, 50)
+        && entero(request.resource.data.camasMujeres, 0, 50)
+        && entero(request.resource.data.maxIniciales, 0, 20)
+        && entero(request.resource.data.umbralGuardian, 1, 31)
+        && request.resource.data.unidades is list
+        && request.resource.data.clavesDespacho is list
+        && request.resource.data.extensiones is list
+        && texto(request.resource.data.introInforme, 0, 5000);
+    }
+    // Firma y timbre: solo el Administrador los puede leer.
+    match /config/firma {
+      allow get: if admin();
+      allow create, update: if admin()
+        && request.resource.data.keys().hasOnly(['nombre', 'cargo', 'firma', 'timbre'])
+        && texto(request.resource.data.nombre, 0, 100)
+        && texto(request.resource.data.cargo, 0, 100)
+        && texto(request.resource.data.firma, 0, 450000)
+        && texto(request.resource.data.timbre, 0, 450000);
+    }
+
+    // ---- Cuentas: unen el inicio de sesión con el bombero o el Administrador ----
+    match /cuentas/{uid} {
+      function propia() { return sesion() && uid == request.auth.uid; }
+      function cuentaAdmin(d) {
+        return d.keys().hasOnly(['rol', 'activo', 'bomberoId', 'nombre', 'correo', 'creada'])
+          && d.rol == 'admin' && d.activo == true && d.bomberoId == null
+          && texto(d.nombre, 3, 100) && d.correo == miCorreo() && d.creada == request.time;
+      }
+      allow get: if propia() || admin();
+      allow list: if admin();
+      allow create: if
+        // El Administrador crea la cuenta de un bombero de la nómina.
+        (admin() && !propia()
+          && request.resource.data.keys().hasOnly(['rol', 'activo', 'bomberoId', 'creada'])
+          && request.resource.data.rol == 'bombero' && request.resource.data.activo == true
+          && request.resource.data.bomberoId is string
+          && exists(/databases/$(db)/documents/bomberos/$(request.resource.data.bomberoId))
+          && request.resource.data.creada == request.time)
+        // Primer Administrador, una sola vez.
+        || (propia() && correoConfirmado() && cuentaAdmin(request.resource.data)
+          && !exists(inicialRuta()) && existsAfter(inicialRuta()))
+        // Administrador invitado por otro.
+        || (propia() && correoConfirmado() && cuentaAdmin(request.resource.data)
+          && exists(/databases/$(db)/documents/invitaciones/$(miCorreo()))
+          && !existsAfter(/databases/$(db)/documents/invitaciones/$(miCorreo())));
+      // Nadie se quita a sí mismo: siempre queda al menos un Administrador.
+      allow delete: if admin() && !propia();
+    }
+    match /invitaciones/{correo} {
+      allow get: if admin() || (correoConfirmado() && correo == miCorreo());
+      allow list: if admin();
+      allow create, update: if admin() && correo == correo.lower()
+        && request.resource.data.keys().hasOnly(['nombre', 'en'])
+        && texto(request.resource.data.nombre, 3, 100);
+      allow delete: if admin() || (correoConfirmado() && correo == miCorreo());
+    }
+
+    // ---- Nómina (sin claves) ----
+    match /bomberos/{id} {
+      function fichaValida(d) {
+        return d.keys().hasOnly(['nombre', 'registro', 'sexo', 'tipo', 'calidad', 'obligacion', 'cargo', 'conductor',
+            'unidades', 'especialidades', 'habilitado'])
+          && texto(d.nombre, 3, 100) && entero(d.registro, 1, 999999)
+          && d.sexo in ['M', 'F'] && d.tipo in ['Activo', 'Honorario'] && d.calidad in ['Operativo', 'Inicial']
+          && entero(d.obligacion, 0, 31) && texto(d.cargo, 0, 60) && d.conductor is bool
+          && d.unidades is list && d.especialidades is list && d.habilitado is bool;
+      }
+      // Cada uno puede leer su propia ficha aunque esté de baja (para mostrarle el aviso).
+      allow get: if miembro() || (conCuenta() && miCuenta().bomberoId == id);
+      allow list: if miembro();
+      allow create, update: if admin() && fichaValida(request.resource.data);
+      allow delete: if admin();
+    }
+
+    // ---- Registros: se agregan, nunca se modifican ni se borran ----
+    match /bitacora/{id} {
+      allow read: if admin();
+      allow create: if admin()
+        && request.resource.data.keys().hasOnly(['tipo', 'fecha', 'detalle', 'autorUid', 'autorNombre', 'en'])
+        && texto(request.resource.data.tipo, 3, 40) && texto(request.resource.data.detalle, 0, 500)
+        && request.resource.data.autorUid == request.auth.uid
+        && autorValido(request.resource.data.autorNombre)
+        && request.resource.data.en == request.time;
+    }
+    match /accesos/{id} {
+      allow read: if admin();
+      allow create: if miembro()
+        && request.resource.data.keys().hasOnly(['uid', 'bomberoId', 'nombre', 'rol', 'en'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.bomberoId == miCuenta().bomberoId
+        && request.resource.data.rol == miCuenta().rol
+        && autorValido(request.resource.data.nombre)
+        && request.resource.data.en == request.time;
+    }
+  }
+}
