@@ -126,7 +126,8 @@ service cloud.firestore {
     match /bomberos/{id} {
       function fichaValida(d) {
         return d.keys().hasOnly(['nombre', 'registro', 'sexo', 'tipo', 'calidad', 'obligacion', 'cargo', 'conductor',
-            'unidades', 'especialidades', 'habilitado'])
+            'unidades', 'especialidades', 'habilitado', 'foto'])
+          && (!('foto' in d) || d.foto is int)
           && texto(d.nombre, 3, 100) && entero(d.registro, 1, 999999)
           && d.sexo in ['M', 'F'] && d.tipo in ['Activo', 'Honorario'] && d.calidad in ['Operativo', 'Inicial', 'Postulante']
           && entero(d.obligacion, 0, 31) && texto(d.cargo, 0, 60) && d.conductor is bool
@@ -136,6 +137,15 @@ service cloud.firestore {
       allow get: if miembro() || (conCuenta() && miCuenta().bomberoId == id);
       allow list: if miembro();
       allow create, update: if admin() && fichaValida(request.resource.data);
+      allow delete: if admin();
+    }
+
+    // ---- Fotos: las ve quien tiene acceso; solo el Administrador las sube o quita ----
+    match /fotos/{id} {
+      allow get: if miembro();
+      allow create, update: if admin() && request.resource.data.keys().hasOnly(['img'])
+        && texto(request.resource.data.img, 100, 200000)
+        && request.resource.data.img.matches('^data:image/jpeg;base64,.*');
       allow delete: if admin();
     }
 

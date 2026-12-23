@@ -169,10 +169,10 @@ const rangoCargo = (b) => { const i = CARGOS.findIndex((c) => normal(c) === norm
 const rangoCalidad = (b) => Math.max(0, CALIDADES.indexOf(b.calidad));
 const porMando = (a, b) => rangoCalidad(a) - rangoCalidad(b) || rangoCargo(a) - rangoCargo(b) || a.registro - b.registro;
 export function dotacion(n, bomberos) {
-  const l = Object.keys(n.gente).map((id) => (n.gente[id].ext ? { ...n.gente[id].ext, id, registro: 1e8, cargo: '', r: n.gente[id] } : { ...(bomberos.find((b) => b.id === id) || { id, nombre: 'Bombero eliminado', registro: 1e9, cargo: '', calidad: '', unidades: [], especialidades: [] }), r: n.gente[id] })).sort((a, b) => !!a.r.ext - !!b.r.ext || porMando(a, b));
+  const l = Object.keys(n.gente).map((id) => (n.gente[id].ext ? { ...n.gente[id].ext, id, registro: 1e8, cargo: '', r: n.gente[id] } : { ...(bomberos.find((b) => b.id === id) || { id, nombre: 'Bombero eliminado', registro: 1e9, cargo: '', calidad: '', unidades: [], especialidades: [] }), r: n.gente[id] })).sort((a, b) => !!a.r.ext - !!b.r.ext || porMando(a, b)); // orden de mando: decide quién queda a cargo
   const libres = l.filter((b) => b.registro < 1e8 && b.calidad === 'Operativo' && !tieneUnidad(n, b.id));
   const jefe = libres.find((b) => b.id === n.aCargoManual) || libres[0] || null;
-  return { jefe, libres, lista: jefe ? [jefe, ...l.filter((b) => b !== jefe)] : l };
+  return { jefe, libres, lista: [...l].sort(porAntiguedad) }; // el listado se muestra por antigüedad
 }
 
 // ---- Cambios del Administrador ----
@@ -206,7 +206,7 @@ export function estadisticas(noches, bomberos, mes, hoy) {
 // ---- Reemplazos ----
 export function candidatos(n, yo, bomberos, c, a) {
   return bomberos.filter((b) => b.habilitado && b.id !== yo && !sinCupo(n, b, c, yo) && n.salio[b.id]?.estado !== 'Reemplazada'
-    && (!n.gente[b.id] || (!n.gente[b.id].por && a.dt <= `${n.fecha}T${c.limiteReemplazo}`))).sort(porMando);
+    && (!n.gente[b.id] || (!n.gente[b.id].por && a.dt <= `${n.fecha}T${c.limiteReemplazo}`))).sort(porAntiguedad);
 }
 export function noPuedeAceptar(n, origen, b, c, a) {
   if (n.fecha < a.fecha) return 'Ese día ya pasó.';

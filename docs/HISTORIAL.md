@@ -36,6 +36,9 @@ Reemplaza a asistenciag2n.netlify.app: reservas de cama, dotación, conductores,
 - Cada noche es **un solo documento** (`noches/{fecha}`) con todos los anotados. Reemplaza a la colección `reservas` de la especificación: así una reserva y su cupo se graban juntos y dos personas no pueden tomar la última cama. El historial queda en la bitácora.
 - Cuenta mensual: "hechas" son las noches ya pasadas; "por anotar" es la obligación menos todas las anotadas del mes.
 - El aviso rojo "Riesgo alto" se eliminó a pedido del usuario; el avance del mes muestra hechas, reservadas y por reservar.
+- Al cumplir la obligación o llegar a Guardián aparece un festejo con emojis, una vez por mes y por teléfono, de 5,5 segundos. Se quitaron las franjas fijas.
+- El listado de la noche y el de reemplazos van por antigüedad (número de registro). Quién queda a cargo se decide aparte, por mando.
+- Fotos: `fotos/{bomberoId}`, 320 px; las sube solo el Administrador desde la ficha y las ve cualquiera con acceso. `bomberos.foto` guarda la versión. No van en el respaldo.
 - Diseño: barra azul marino con línea roja, calendario con el formato de la app anterior, y nombre corto ("Bastian GALAZ R.") en la barra y en Bombero a cargo.
 - Cada conductor confirma una sola unidad. Al confirmar no queda a cargo.
 - Si acepta un reemplazo alguien ya anotado, conserva su lugar y la noche le cuenta a quien lo pidió (`por`). Si quien sale conducía, su unidad queda libre.
@@ -65,7 +68,7 @@ Reemplaza a asistenciag2n.netlify.app: reservas de cama, dotación, conductores,
 | `demo/nube-demo.js` | Reemplaza a `nube.js` en la demostración; nombres inventados |
 
 ## 5. Datos en Firestore
-`config/inicial`, `config/general`, `config/firma` (solo Administrador), `cuentas/{uid}`, `invitaciones/{correo}`, `bomberos/{id}`, `noches/{fecha}`, `solicitudes/{fecha_origen_destino}`, `despachos/{id}`, `bitacora/{id}`, `accesos/{id}`.
+`config/inicial`, `config/general`, `config/firma` (solo Administrador), `cuentas/{uid}`, `invitaciones/{correo}`, `bomberos/{id}`, `fotos/{id}`, `noches/{fecha}`, `solicitudes/{fecha_origen_destino}`, `despachos/{id}`, `bitacora/{id}`, `accesos/{id}`.
 
 ## 6. Registro de cambios
 | Fecha | Cambio |
@@ -77,6 +80,7 @@ Reemplaza a asistenciag2n.netlify.app: reservas de cama, dotación, conductores,
 | 2026-12-23 | Rediseño de la vista Bombero. |
 | 2026-12-23 | Escudo de la 2ª Compañía; Postulantes sin obligación. |
 | 2026-12-23 | Fase 3: panel del Administrador. |
+| 2026-12-23 | Fotos, festejo, nueva ficha de la noche y cuadro "¿No podrás asistir?". **Reglas nuevas** (fotos). |
 
 ## 7. Pendientes
 - Probar la fase 2 en el proyecto real con bomberos inventados.

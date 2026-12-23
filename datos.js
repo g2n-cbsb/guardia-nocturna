@@ -26,22 +26,26 @@ export const anularInvitacion = (i) => N.grabar([del('invitaciones/' + i.id), an
 export const quitarAdmin = (c) => N.grabar([del('cuentas/' + c.id), anotar('admin_quitado', c.nombre)]);
 
 // ---- Nómina ----
-const ficha = (f, habilitado) => ({
+// "foto" es la versión de la imagen guardada en fotos/{id}; solo existe si tiene una.
+const ficha = (f, habilitado, foto = f.foto) => ({
   nombre: f.nombre, registro: f.registro, sexo: f.sexo, tipo: f.tipo, calidad: f.calidad, obligacion: f.obligacion,
-  cargo: f.cargo, conductor: f.conductor, unidades: f.unidades, especialidades: f.especialidades, habilitado
+  cargo: f.cargo, conductor: f.conductor, unidades: f.unidades, especialidades: f.especialidades, habilitado, ...(foto ? { foto } : {})
 });
 export function guardarBombero(f, previo) {
   const id = previo?.id || N.nuevoId();
-  return N.grabar([set('bomberos/' + id, ficha(f, previo ? previo.habilitado : true)),
+  return N.grabar([set('bomberos/' + id, ficha(f, previo ? previo.habilitado : true, previo?.foto)),
     anotar(previo ? 'bombero_editado' : 'bombero_creado', f.nombre)]);
 }
 export const cambiarEstado = (b, habilitado) => N.grabar([set('bomberos/' + b.id, ficha(b, habilitado)),
   anotar(habilitado ? 'bombero_reactivado' : 'bombero_baja', b.nombre)]);
-export const eliminarBombero = (b, cuentas) => N.grabar([del('bomberos/' + b.id),
+export const guardarFoto = (b, img) => N.grabar([set('fotos/' + b.id, { img }), set('bomberos/' + b.id, ficha(b, b.habilitado, Date.now())), anotar('foto_cambiada', b.nombre)]);
+export const quitarFoto = (b) => N.grabar([del('fotos/' + b.id), set('bomberos/' + b.id, ficha(b, b.habilitado, 0)), anotar('foto_quitada', b.nombre)]);
+export const leerFoto = async (id) => (await N.leer('fotos/' + id))?.img || '';
+export const eliminarBombero = (b, cuentas) => N.grabar([del('bomberos/' + b.id), ...(b.foto ? [del('fotos/' + b.id)] : []),
   ...cuentas.filter((c) => c.bomberoId === b.id).map((c) => del('cuentas/' + c.id)), anotar('bombero_eliminado', b.nombre)]);
 export const importarNomina = (r, lista) => N.grabar([
   ...r.nuevos.map((f) => set('bomberos/' + N.nuevoId(), ficha(f, true))),
-  ...r.cambios.map((c) => set('bomberos/' + c.id, ficha(c.f, lista.find((b) => b.id === c.id).habilitado))),
+  ...r.cambios.map((c) => { const b = lista.find((x) => x.id === c.id); return set('bomberos/' + c.id, ficha(c.f, b.habilitado, b.foto)); }),
   anotar('nomina_importada', `${r.nuevos.length} nuevos, ${r.cambios.length} actualizados`)]);
 
 // ---- Clave de acceso: se crea la cuenta nueva y se borra el vínculo de la anterior ----
