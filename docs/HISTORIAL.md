@@ -25,7 +25,7 @@ Reemplaza a asistenciag2n.netlify.app: reservas de cama, dotación, conductores,
 - **Cambio de clave:** se crea una cuenta nueva y se borra el vínculo de la anterior. La cuenta vieja queda sin acceso en Authentication; se puede borrar a mano desde la consola.
 - Sesión: se cierra tras 4 minutos sin uso (ajustable; 0 = nunca).
 - El bombero no cancela su reserva: pide reemplazo. No hay perfil Oficial de solo lectura.
-- Un Honorario siempre tiene obligación 0. La obligación puede ser cualquier número de 0 a 31 (hay reducciones autorizadas); falta definir en qué grupo del informe va quien no tiene 8, 2 ni 0.
+- Un Honorario y un Postulante siempre tienen obligación 0. La obligación puede ser cualquier número de 0 a 31 (hay reducciones autorizadas); falta definir en qué grupo del informe va quien no tiene 8, 2 ni 0.
 - Calidad: Operativo, Inicial o Postulante, en ese orden de jerarquía. Inicial y Postulante comparten el tope por noche (1, ajustable) y nunca quedan a cargo.
 - Lista de bomberos: se ordena por la primera especialidad que tenga en R, C, T, RIT, A, H y luego por antigüedad.
 - Importar Excel reconoce por número de registro, nunca elimina y muestra los cambios antes de grabar.
@@ -66,9 +66,9 @@ Reemplaza a asistenciag2n.netlify.app: reservas de cama, dotación, conductores,
 | 2026-12-23 | Fase 2: calendario, reservas, dotación, Bombero a Cargo, unidades, reemplazos y despachos. Hay que publicar las reglas nuevas. |
 | 2026-12-23 | Calidad Postulante, obligación libre y solo Operativos a cargo. |
 | 2026-12-23 | Rediseño de la vista Bombero. |
+| 2026-12-23 | Escudo de la 2ª Compañía; Postulantes sin obligación. |
 
 ## 7. Pendientes
 - Probar la fase 2 en el proyecto real con bomberos inventados.
 - Confirmar la ubicación de Firestore.
-- Escudo de la 2ª Compañía (`assets/escudo.png` tiene por ahora el del Cuerpo de Bomberos).
 - Fases 3 (panel), 4 (informes) y 5 (migración).

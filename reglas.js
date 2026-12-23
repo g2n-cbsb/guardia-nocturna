@@ -62,6 +62,7 @@ export function validarFicha(f, lista, cfg, idPropio = null) {
   if (!CALIDADES.includes(f.calidad)) return 'La calidad debe ser Operativo, Inicial o Postulante.';
   if (!Number.isInteger(f.obligacion) || f.obligacion < 0 || f.obligacion > 31) return 'La obligación mensual debe ser un número entre 0 y 31.';
   if (f.tipo === 'Honorario' && f.obligacion !== 0) return 'Un Honorario no tiene obligación mensual: déjala en 0.';
+  if (f.calidad === 'Postulante' && f.obligacion !== 0) return 'Un Postulante no tiene obligación mensual: déjala en 0.';
   if (f.unidades.some((u) => !cfg.unidades.includes(u))) return `Las unidades válidas son ${cfg.unidades.join(' y ')}.`;
   if (f.conductor && !f.unidades.length) return 'Marca al menos una unidad para el conductor.';
   if (f.especialidades.some((e) => !ESPECIALIDADES[e])) return 'Hay una especialidad que no existe.';

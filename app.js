@@ -89,7 +89,7 @@ setInterval(revisarInactividad, 5000); document.addEventListener('visibilitychan
 
 // ---------- Pantallas ----------
 const cinta = () => (N.DEMO ? '<div class="demo">DEMOSTRACIÓN · nombres inventados, nada se guarda</div>' : '');
-const portada = (t, s) => `<div class="portada"><img src="assets/escudo.png" alt="Escudo"><h1>${t}</h1><p class="suave">${s}</p></div>`;
+const portada = (t, s) => `<div class="portada"><img src="assets/escudo.png" alt="Escudo de la Segunda Compañía de Bomberos de San Bernardo"><h1>${t}</h1><p class="suave">${s}</p></div>`;
 const barra = (nombre, sub) => `<header><div class="barra"><img src="assets/escudo.png" alt=""><div><b>${esc(nombre)}</b><span class="suave">${esc(sub)}</span></div><button class="mini" data-a="salir">Salir</button></div>`;
 
 function pintar() {
