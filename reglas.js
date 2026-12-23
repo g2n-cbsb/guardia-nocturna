@@ -30,6 +30,8 @@ export const CONFIG_INICIAL = {
 };
 
 export const normal = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+// "Bastian GALAZ RETAMAL" → "Bastian GALAZ R."
+export const nombreCorto = (n) => { const p = String(n || '').trim().split(/\s+/); return p.length < 3 ? p.join(' ') : `${p.slice(0, -1).join(' ')} ${p.at(-1)[0]}.`; };
 export const normalClave = (t) => String(t ?? '').trim().toLowerCase();
 
 // Quien tiene R + U + C se muestra con una sola insignia "T".

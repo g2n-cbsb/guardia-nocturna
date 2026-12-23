@@ -311,8 +311,8 @@ const porHora = (a, b) => { const k = (h) => (h < S.cfg.ventanaInicio ? '1' : '0
 const plural = (n, u) => `${n} ${n === 1 ? u : u + 's'}`;
 function resumenMes() {
   const a = R.ahora(), mes = a.fecha.slice(0, 7), o = S.ficha.obligacion, t = R.cuentaMes(Object.values(S.noches), S.cuenta.bomberoId, mes, a.fecha);
-  const faltan = Math.max(0, o - t.anotadas), quedan = R.diasDelMes(mes) - Number(a.fecha.slice(8)) + 1;
-  return { ...t, o, faltan, guardian: t.hechas >= S.cfg.umbralGuardian, cumplio: o > 0 && t.hechas >= o, riesgo: faltan > 0 && faltan >= quedan - 2, mes };
+  const faltan = Math.max(0, o - t.anotadas);
+  return { ...t, o, faltan, guardian: t.hechas >= S.cfg.umbralGuardian, cumplio: o > 0 && t.hechas >= o, mes };
 }
 const AVISO = { guardian: 'Cumpliste con las guardias de Guardián Permanente durante este mes.', cumplio: 'Cumpliste tu obligación de guardias de este mes.' };
 function felicitar() {
@@ -324,19 +324,31 @@ function felicitar() {
 }
 
 function inicioBombero() {
-  const nombre = barra(S.ficha.nombre, [S.ficha.cargo, S.ficha.tipo].filter(Boolean).join(' · ')) + '</header>';
+  const nombre = barra(R.nombreCorto(S.ficha.nombre), [S.ficha.cargo, S.ficha.tipo].filter(Boolean).join(' · ')) + '</header>';
   if (!S.bomberos || !S.listo) return `${nombre}<main><p class="suave">Cargando…</p></main>`;
   const a = R.ahora(), t = resumenMes(), hoy = R.dotacion(nocheDe(a.fecha), S.bomberos);
-  const av = t.guardian ? ['oro', AVISO.guardian] : t.cumplio ? ['verde', AVISO.cumplio] : t.riesgo ? ['rojo', `Riesgo alto: te ${t.faltan === 1 ? 'falta' : 'faltan'} ${plural(t.faltan, 'guardia')} por anotar y queda poco mes.`] : null;
+  const av = t.guardian ? ['oro', AVISO.guardian] : t.cumplio ? ['verde', AVISO.cumplio] : null;
   const turno = [R.masDias(a.fecha, -1), a.fecha].filter((f) => R.ventanaDespachos(f, S.cfg, a) && R.dotacion(nocheDe(f), S.bomberos).jefe?.id === S.cuenta.bomberoId);
-  return `${nombre}<main>
+  return `${nombre}<main class="guardia">
     ${av ? `<p class="franja ${av[0]}" role="status">${av[1]}</p>` : ''}
-    <section class="cuenta"><div><b class="mono">${t.hechas}</b><span>${t.hechas === 1 ? 'guardia hecha' : 'guardias hechas'} este mes</span></div><div><b class="mono">${t.anotadas - t.hechas}</b><span>por hacer, ya ${t.anotadas - t.hechas === 1 ? 'anotada' : 'anotadas'}</span></div>
-      <div>${t.o ? `<b class="mono">${t.faltan}</b><span>por anotar de tu obligación de ${t.o}</span>` : '<span>Sin obligación mensual</span>'}</div></section>
+    ${progreso(t)}
     ${bandeja()}
-    <section class="bloque"><div class="fila entre"><div><h2>Bombero a Cargo de hoy</h2><p>${hoy.jefe ? `${esc(hoy.jefe.nombre)}${hoy.jefe.cargo ? ` <span class="suave">${esc(hoy.jefe.cargo)}</span>` : ''}` : '<span class="suave">Aún no hay nadie disponible para quedar a cargo.</span>'}</p></div><button class="mini" data-a="dia" data-v="${a.fecha}">Ver noche</button></div>
-      ${turno.map((f) => `<button class="p" data-a="despachos" data-v="${f}">Despachos de tu guardia del ${fechaCorta(f).slice(0, 5)}</button>`).join('')}</section>
+    <button class="cargo" data-a="dia" data-v="${a.fecha}"><span class="icono">${ICONO.persona}</span><span><small>Bombero a cargo hoy</small><b>${hoy.jefe ? esc(R.nombreCorto(hoy.jefe.nombre)) : 'Sin asignar'}</b></span>${ICONO.flecha}</button>
+    ${turno.map((f) => `<button class="p" data-a="despachos" data-v="${f}">Despachos de tu guardia del ${fechaCorta(f).slice(0, 5)}</button>`).join('')}
     ${calendario(a.fecha)}</main>`;
+}
+const svg = (d) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICONO = { persona: svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>'), flecha: svg('<path d="M9 5l7 7-7 7"/>'), listo: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+  calendario: svg('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>'), falta: svg('<circle cx="12" cy="12" r="8.5" stroke-dasharray="3.4 3.3"/><path d="M12 8.5v7M8.5 12h7"/>') };
+// Avance del mes: un tramo por guardia de la obligación (hechas, reservadas y las que faltan).
+function progreso(t) {
+  const res = t.anotadas - t.hechas, mes = new Date(t.mes + '-15T12:00:00Z').toLocaleDateString('es-CL', { month: 'long', timeZone: 'UTC' });
+  const tramos = t.o ? Array.from({ length: t.o }, (_, i) => `<i class="${i < t.hechas ? 'h' : i < t.anotadas ? 'r' : ''}"></i>`).join('') : '';
+  const frase = !t.o ? 'No tienes obligación mensual.' : t.hechas >= t.o ? 'Meta cumplida.' : t.faltan ? `Reserva ${t.faltan} más para llegar a tu meta.` : 'Con tus reservas llegas a la meta.';
+  const caja = (c, ic, n, x) => `<div class="${c}">${ic}<b>${n}</b><span>${x}</span></div>`;
+  return `<section class="avance"><div class="meta"><h2>Tus guardias de ${mes}</h2>${t.o ? `<p><b>${t.hechas}</b> de ${t.o}</p>` : ''}</div>
+    ${t.o ? `<div class="tramos" role="img" aria-label="${t.hechas} hechas, ${res} reservadas y ${t.faltan} por reservar, de ${t.o}">${tramos}</div>` : ''}
+    <div class="cajas">${caja('h', ICONO.listo, t.hechas, t.hechas === 1 ? 'Hecha' : 'Hechas')}${caja('r', ICONO.calendario, res, res === 1 ? 'Reservada' : 'Reservadas')}${t.o ? caja('f', ICONO.falta, t.faltan, t.faltan === 1 ? 'Falta' : 'Faltan') : ''}</div><p class="frase">${frase}</p></section>`;
 }
 function bandeja() {
   const res = { Aceptada: ['v', 'aceptó tu reemplazo'], Rechazada: ['r', 'no puede cubrirte'], Cancelada: ['', 'solicitud cancelada'], Pendiente: ['', 'aún no responde'] };
@@ -348,16 +360,18 @@ function bandeja() {
 }
 function calendario(hoy) {
   const [y, m] = S.mes.split('-').map(Number), vacios = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7, total = R.camas(S.cfg);
-  const titulo = new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('es-CL', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const titulo = new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('es-CL', { month: 'long', year: 'numeric', timeZone: 'UTC' }).replace(' de ', ' ');
   let c = '<i></i>'.repeat(vacios);
   for (let d = 1; d <= R.diasDelMes(S.mes); d++) {
     const f = `${S.mes}-${String(d).padStart(2, '0')}`, n = nocheDe(f), o = R.ocupadas(n), mia = !!n.gente[S.cuenta.bomberoId];
+    const nueve = S.cfg.unidades.filter((u) => R.enServicio(n, u)), ocho = S.cfg.unidades.filter((u) => !R.enServicio(n, u));
+    const pill = (l, c9) => (l.length ? `<em class="${c9 ? 's9' : 's8'}">${c9 ? '0-9' : '0-8'} ${l.map((u, i) => (i ? '<br>y ' : '') + esc(u)).join('')}</em>` : '');
     c += `<button class="d ${f < hoy ? 'pas' : ''} ${f === hoy ? 'hoy' : ''} ${mia ? 'mia' : ''}" data-a="dia" data-v="${f}" aria-label="${R.fechaLarga(f)}, ${o} de ${total} camas ocupadas${mia ? ', estás anotado' : ''}, ${S.cfg.unidades.map((u) => `${u} ${sello(n, u)}`).join(', ')}">
-      <b>${d}</b><span class="mono ${o >= total ? 'lleno' : ''}">${o}/${total}</span>${S.cfg.unidades.map((u) => `<em class="${R.enServicio(n, u) ? 's9' : 's8'}">${esc(u)}·${R.enServicio(n, u) ? 9 : 8}</em>`).join('')}</button>`;
+      <b>${d}</b>${pill(nueve, true)}${pill(ocho, false)}<span class="${o >= total ? 'lleno' : ''}">${o}/${total}</span></button>`;
   }
-  return `<section class="bloque cal"><div class="fila entre"><button class="mini" data-a="mes" data-v="-1" aria-label="Mes anterior">‹</button><h2 class="mes">${titulo}</h2><button class="mini" data-a="mes" data-v="1" aria-label="Mes siguiente">›</button></div>
-    <div class="sem" aria-hidden="true">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((x) => `<span>${x}</span>`).join('')}</div><div class="dias">${c}</div>
-    <p class="ley"><span class="punto"></span> Estás anotado · <span class="mono">4/${total}</span> camas ocupadas · <em class="s9">9</em> unidad 0-9, en servicio · <em class="s8">8</em> unidad 0-8, sin conductor</p></section>`;
+  return `<section class="cal"><div class="nav-mes"><button data-a="mes" data-v="-1" aria-label="Mes anterior">${svg('<path d="M15 5l-7 7 7 7"/>')}</button><h2 class="mes">${titulo}</h2><button data-a="mes" data-v="1" aria-label="Mes siguiente">${ICONO.flecha}</button></div>
+    <div class="sem" aria-hidden="true">${['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map((x) => `<span>${x}</span>`).join('')}</div><div class="dias">${c}</div>
+    <p class="ley"><span><span class="punto"></span>Anotado</span><span><em class="s9">0-9</em>En servicio</span><span><em class="s8">0-8</em>Sin conductor</span><span>5/${total} Camas ocupadas</span></p></section>`;
 }
 
 const pendienteMia = (f) => S.enviadas.find((s) => s.fecha === f && s.estado === 'Pendiente');

@@ -35,7 +35,8 @@ Reemplaza a asistenciag2n.netlify.app: reservas de cama, dotación, conductores,
 - La fecha es la del día en que empieza la guardia, guardada como texto. La hora es siempre la de Chile, aunque el teléfono tenga otra zona.
 - Cada noche es **un solo documento** (`noches/{fecha}`) con todos los anotados. Reemplaza a la colección `reservas` de la especificación: así una reserva y su cupo se graban juntos y dos personas no pueden tomar la última cama. El historial queda en la bitácora.
 - Cuenta mensual: "hechas" son las noches ya pasadas; "por anotar" es la obligación menos todas las anotadas del mes.
-- Riesgo alto: lo que falta por anotar es igual o mayor que los días que quedan del mes menos 2.
+- El aviso rojo "Riesgo alto" se eliminó a pedido del usuario; el avance del mes muestra hechas, reservadas y por reservar.
+- Diseño: barra azul marino con línea roja, calendario con el formato de la app anterior, y nombre corto ("Bastian GALAZ R.") en la barra y en Bombero a cargo.
 - Cada conductor confirma una sola unidad. Al confirmar no queda a cargo.
 - Si acepta un reemplazo alguien ya anotado, conserva su lugar y la noche le cuenta a quien lo pidió (`por`). Si quien sale conducía, su unidad queda libre.
 - Las reglas de la base usan una holgura de hasta 1 hora por el cambio de horario; la app aplica la hora exacta.
@@ -64,6 +65,7 @@ Reemplaza a asistenciag2n.netlify.app: reservas de cama, dotación, conductores,
 | 2026-12-23 | Conexión con el proyecto de Firebase. |
 | 2026-12-23 | Fase 2: calendario, reservas, dotación, Bombero a Cargo, unidades, reemplazos y despachos. Hay que publicar las reglas nuevas. |
 | 2026-12-23 | Calidad Postulante, obligación libre y solo Operativos a cargo. |
+| 2026-12-23 | Rediseño de la vista Bombero. |
 
 ## 7. Pendientes
 - Probar la fase 2 en el proyecto real con bomberos inventados.
