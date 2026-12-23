@@ -11,10 +11,10 @@ Documento de referencia para retomar o modificar la app. **Empieza leyendo este 
 Reemplaza a asistenciag2n.netlify.app: reservas de cama, dotación, conductores, reemplazos, despachos, cuartelero, estadísticas e informes. La app anterior sigue funcionando hasta el cambio definitivo.
 
 ## 2. Perfiles
-| Perfil | Ingreso | Qué hace hoy (fase 2) |
+| Perfil | Ingreso | Qué hace hoy (fase 3) |
 | --- | --- | --- |
 | Bombero | Solo clave personal (6 o más caracteres, sin distinguir mayúsculas) | Calendario, reserva de cama, dotación, unidades, reemplazos y despachos |
-| Administrador | Correo confirmado y contraseña | Nómina, claves, Configuración, otros Administradores |
+| Administrador | Correo confirmado y contraseña | Resumen del día, Reservas, Cuartelero, Despachos, Bomberos, Estadísticas, Bitácora y Configuración |
 
 - El primer Administrador se registra una sola vez. Los demás entran por invitación.
 - Un Administrador no puede quitarse a sí mismo: siempre queda uno.
@@ -42,6 +42,15 @@ Reemplaza a asistenciag2n.netlify.app: reservas de cama, dotación, conductores,
 - Las reglas de la base usan una holgura de hasta 1 hora por el cambio de horario; la app aplica la hora exacta.
 - La base exige que quien registra despachos esté anotado esa noche y sin unidad. Que sea justo el Bombero a Cargo lo controla la app, y la bitácora guarda quién lo hizo.
 
+**Panel Administrador (fase 3)**
+- Puede editar cualquier fecha. Al anotar, los topes son solo aviso; el duplicado sí se rechaza. Quitar exige motivo.
+- Externo: vive solo dentro de su noche (`gente[ext_…].ext`), respeta camas, puede conducir, nunca queda a cargo ni cuenta en asistencia.
+- Bombero a cargo: automático o fijado a mano. A mano solo se ofrecen Operativos sin unidad.
+- Un despacho creado por el Administrador queda enviado, salvo que desmarque la casilla. Los borradores vencidos se avisan en Resumen.
+- No se puede eliminar de la nómina a quien está anotado desde hoy en adelante (en el mes cargado).
+- El respaldo JSON incluye todo menos cuentas, firma y timbre.
+- La fase 3 no cambió `firestore.rules`.
+
 ## 4. Archivos
 | Archivo | Contenido |
 | --- | --- |
@@ -67,8 +76,9 @@ Reemplaza a asistenciag2n.netlify.app: reservas de cama, dotación, conductores,
 | 2026-12-23 | Calidad Postulante, obligación libre y solo Operativos a cargo. |
 | 2026-12-23 | Rediseño de la vista Bombero. |
 | 2026-12-23 | Escudo de la 2ª Compañía; Postulantes sin obligación. |
+| 2026-12-23 | Fase 3: panel del Administrador. |
 
 ## 7. Pendientes
 - Probar la fase 2 en el proyecto real con bomberos inventados.
 - Confirmar la ubicación de Firestore.
-- Fases 3 (panel), 4 (informes) y 5 (migración).
+- Fases 4 (informes) y 5 (migración).

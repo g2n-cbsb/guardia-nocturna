@@ -119,3 +119,24 @@ export function guardarDespacho(d, previo, b) {
 }
 export const enviarDespacho = (d) => N.grabar([set('despachos/' + d.id, { ...sinId(d), estado: 'Enviado', enviadoEn: N.HORA }), anotar('despacho_enviado', `${d.hora} ${d.clave} ${d.unidad}`, d.fecha)]);
 export const eliminarDespacho = (d) => N.grabar([del('despachos/' + d.id), anotar('despacho_eliminado', `${d.hora} ${d.clave} ${d.unidad}`, d.fecha)]);
+
+// ==================== Panel Administrador ====================
+// Cambia una noche con la función pura "fn" y deja registro. Todo dentro de una transacción.
+export const cambiarNoche = (fecha, tipo, detalle, fn) => N.transaccion(async (leer) => [set('noches/' + fecha, fn(await noche(leer, fecha))), anotar(tipo, detalle, fecha)]);
+export const idExterno = () => 'ext_' + N.nuevoId();
+const resumenD = (d) => `${d.hora} ${d.clave} ${d.unidad}, ${d.direccion}`;
+export function guardarDespachoAdmin(d, previo, enviado) {
+  const id = previo?.id || N.nuevoId(), estado = enviado ? 'Enviado' : 'Borrador';
+  return N.grabar([set('despachos/' + id, { ...d, estado, creadoPor: previo?.creadoPor || 'admin', creadoEn: previo?.creadoEn || N.HORA, enviadoEn: enviado ? previo?.enviadoEn || N.HORA : null }),
+    anotar(previo ? 'despacho_editado_admin' : 'despacho_creado_admin', resumenD(d), d.fecha)]);
+}
+export const enviarDespachoAdmin = (d) => N.grabar([set('despachos/' + d.id, { ...sinId(d), estado: 'Enviado', enviadoEn: N.HORA }), anotar('despacho_enviado_admin', resumenD(d), d.fecha)]);
+export const eliminarDespachoAdmin = (d) => N.grabar([del('despachos/' + d.id), anotar('despacho_eliminado_admin', resumenD(d), d.fecha)]);
+// Respaldo completo, sin claves (no existen en la base) y sin las imágenes de firma y timbre.
+export async function respaldo() {
+  const cols = ['bomberos', 'noches', 'solicitudes', 'despachos', 'bitacora', 'accesos'], datos = {};
+  for (const c of cols) datos[c] = await N.leerTodo(c);
+  datos.config = conValores(await N.leer('config/general'));
+  const plano = (v) => (v?.toDate ? v.toDate().toISOString() : Array.isArray(v) ? v.map(plano) : v && typeof v === 'object' && !(v instanceof Date) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, plano(x)])) : v);
+  return JSON.stringify({ generado: new Date().toISOString(), version: 2, datos: plano(datos) }, null, 1);
+}

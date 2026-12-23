@@ -5,7 +5,7 @@ import {
   createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signOut
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
 import {
-  getFirestore, doc, collection, getDoc, onSnapshot, writeBatch, runTransaction, serverTimestamp, query, where
+  getFirestore, doc, collection, getDoc, getDocs, onSnapshot, writeBatch, runTransaction, serverTimestamp, query, where
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 import { firebaseConfig } from './config.js';
 
@@ -59,6 +59,7 @@ export async function cuentaParaClave(clave) {
 export const HORA = serverTimestamp();
 export const nuevoId = () => doc(collection(db, 'bomberos')).id;
 export async function leer(ruta) { const s = await getDoc(doc(db, ruta)); return s.exists() ? { id: s.id, ...s.data() } : null; }
+export const leerTodo = async (col) => (await getDocs(collection(db, col))).docs.map((d) => ({ id: d.id, ...d.data() }));
 export function escuchar(ruta, cb, err) {
   if (ruta.split('/').length % 2 === 0) return onSnapshot(doc(db, ruta), (s) => cb(s.exists() ? { id: s.id, ...s.data() } : null), err);
   return onSnapshot(collection(db, ruta), (q) => cb(q.docs.map((d) => ({ id: d.id, ...d.data() }))), err);

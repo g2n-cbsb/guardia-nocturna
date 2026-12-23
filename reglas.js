@@ -169,10 +169,38 @@ const rangoCargo = (b) => { const i = CARGOS.findIndex((c) => normal(c) === norm
 const rangoCalidad = (b) => Math.max(0, CALIDADES.indexOf(b.calidad));
 const porMando = (a, b) => rangoCalidad(a) - rangoCalidad(b) || rangoCargo(a) - rangoCargo(b) || a.registro - b.registro;
 export function dotacion(n, bomberos) {
-  const l = Object.keys(n.gente).map((id) => ({ ...(bomberos.find((b) => b.id === id) || { id, nombre: 'Bombero eliminado', registro: 1e9, cargo: '', calidad: '', unidades: [], especialidades: [] }), r: n.gente[id] })).sort(porMando);
-  const libres = l.filter((b) => b.registro < 1e9 && b.calidad === 'Operativo' && !tieneUnidad(n, b.id));
+  const l = Object.keys(n.gente).map((id) => (n.gente[id].ext ? { ...n.gente[id].ext, id, registro: 1e8, cargo: '', r: n.gente[id] } : { ...(bomberos.find((b) => b.id === id) || { id, nombre: 'Bombero eliminado', registro: 1e9, cargo: '', calidad: '', unidades: [], especialidades: [] }), r: n.gente[id] })).sort((a, b) => !!a.r.ext - !!b.r.ext || porMando(a, b));
+  const libres = l.filter((b) => b.registro < 1e8 && b.calidad === 'Operativo' && !tieneUnidad(n, b.id));
   const jefe = libres.find((b) => b.id === n.aCargoManual) || libres[0] || null;
-  return { jefe, lista: jefe ? [jefe, ...l.filter((b) => b !== jefe)] : l };
+  return { jefe, libres, lista: jefe ? [jefe, ...l.filter((b) => b !== jefe)] : l };
+}
+
+// ---- Cambios del Administrador ----
+const fuera = (l, id) => l.filter((x) => x !== id);
+export function sinPersona(n, id, motivo, nombre) {
+  const { [id]: _, ...gente } = n.gente;
+  return { ...n, hombres: fuera(n.hombres, id), mujeres: fuera(n.mujeres, id), iniciales: fuera(n.iniciales, id), gente, salio: { ...n.salio, [id]: { estado: 'Cancelada', por: null, motivo, nombre } },
+    unidades: Object.fromEntries(Object.entries(n.unidades).filter(([, x]) => x !== id)), aCargoManual: n.aCargoManual === id ? null : n.aCargoManual };
+}
+export function conExterno(n, id, ext, tipo, hora) {
+  const m = conReserva(n, { ...ext, id }, tipo, hora);
+  m.gente[id].ext = ext; return m;
+}
+export const sinCama = (n, sexo, c) => (sexo === 'M' ? n.hombres.length >= c.camasHombres : n.mujeres.length >= c.camasMujeres);
+export function validarExterno(e, c) {
+  if (e.nombre.length < 3) return 'Escribe el nombre.';
+  if (e.compania.length < 1 || e.cuerpo.length < 2) return 'Escribe la compañía y el cuerpo de origen.';
+  if (!['M', 'F'].includes(e.sexo)) return 'Indica el sexo (define la cama).';
+  if (e.unidades.some((u) => !c.unidades.includes(u))) return 'Esa unidad no existe.';
+  return '';
+}
+
+// ---- Estadísticas ----
+export function estadisticas(noches, bomberos, mes, hoy) {
+  const dias = Array.from({ length: diasDelMes(mes) }, (_, i) => { const f = `${mes}-${String(i + 1).padStart(2, '0')}`, n = noches[f] || nocheVacia(f); return { f, ocupadas: ocupadas(n), cuartelero: n.cuartelero }; });
+  const pasadas = dias.filter((d) => d.f < hoy), todas = Object.values(noches);
+  const cumplimiento = bomberos.filter((b) => b.habilitado && b.tipo === 'Activo' && b.obligacion > 0).sort(porAntiguedad).map((b) => ({ b, ...cuentaMes(todas, b.id, mes, hoy) }));
+  return { dias, pasadas: pasadas.length, promedio: pasadas.length ? pasadas.reduce((s, d) => s + d.ocupadas, 0) / pasadas.length : 0, con: dias.filter((d) => d.cuartelero).length, cumplimiento };
 }
 
 // ---- Reemplazos ----

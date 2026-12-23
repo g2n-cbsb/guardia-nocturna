@@ -50,6 +50,7 @@ export const nuevoId = () => 'd' + ++n;
 // En las pruebas, window._reglas aplica firestore.rules a cada lectura y escritura.
 const vigilar = (...x) => globalThis._reglas?.(D, actual, ...x);
 export const leer = async (r) => { await espera(); vigilar('get', r); return ver(r); };
+export const leerTodo = async (col) => { await espera(); const v = ver(col); vigilar('list', col, v); return v; };
 const suscribir = (toca, foto, cb, err) => {
   const o = { toca, emitir: () => { let v; try { v = foto(); } catch (e) { oyentes.delete(o); return err?.(e); } cb(v); } };
   oyentes.add(o); setTimeout(() => oyentes.has(o) && o.emitir(), 0); return () => oyentes.delete(o);
