@@ -4,7 +4,7 @@ Documento de referencia para retomar o modificar la app. **Empieza leyendo este 
 
 - **App en línea:** https://g2n-cbsb.github.io/guardia-nocturna/ (GitHub Pages, rama `main`)
 - **Repositorio:** `g2n-cbsb/guardia-nocturna`; `urac-cbsb` es colaboradora, porque Claude trabaja con esa cuenta
-- **Firebase:** proyecto nuevo, plan Spark (sin costo), Firestore en `southamerica-west1` — pendiente
+- **Firebase:** proyecto `guardia-nocturna-g2n`, plan Spark (sin costo), Firestore en `southamerica-west1` (ubicación por confirmar)
 - **Especificación:** documento "Análisis y prompt maestro v2" (10-11-2026)
 
 ## 1. Para qué sirve
@@ -49,6 +49,7 @@ Reemplaza a asistenciag2n.netlify.app: reservas de cama, dotación, conductores,
 | Fecha | Cambio |
 | --- | --- |
 | 2026-12-23 | Fase 1: ingreso, nómina, claves, importación desde Excel, Configuración, firma y Administradores. Probada con datos simulados. |
+| 2026-12-23 | Conexión con el proyecto de Firebase. |
 
 ## 7. Pendientes
 - Probar `firestore.rules` contra el proyecto real antes de cargar la nómina.
