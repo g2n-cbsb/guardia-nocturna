@@ -95,4 +95,4 @@ Reemplaza a asistenciag2n.netlify.app: reservas de cama, dotación, conductores,
 - Probar la fase 2 en el proyecto real con bomberos inventados.
 - Confirmar la ubicación de Firestore.
 - Informes (fase 4): quedan para el final, a pedido del usuario. Firma el Teniente Tercero de turno, es decir, quien tenga ese cargo en la nómina al emitirlo.
-- Migración (fase 5): por decidir si se trae el historial o se parte en limpio.
+- Puesta en marcha: se parte en limpio el 1 de enero de 2027, sin migrar historial (decidido el 23-12-2026). Diciembre se cierra en la app anterior.
