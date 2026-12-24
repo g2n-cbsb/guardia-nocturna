@@ -43,7 +43,7 @@ Reemplaza a asistenciag2n.netlify.app: reservas de cama, dotación, conductores,
 - Guardián Permanente: el mensaje informa el beneficio de cuota de guardián (`CUOTA_GUARDIAN` en `app.js`).
 - Fotos: `fotos/{bomberoId}`, 320 px; las sube solo el Administrador desde la ficha y las ve cualquiera con acceso. `bomberos.foto` guarda la versión. No van en el respaldo.
 - Diseño: barra azul marino con línea roja, calendario con el formato de la app anterior, y nombre corto ("Bastian GALAZ R.") en la barra y en Bombero a cargo.
-- Cada conductor confirma una sola unidad. Al confirmar no queda a cargo.
+- Un conductor puede llevar las dos unidades (desde el 24-12-2026). Al confirmar una no queda a cargo. El Administrador marca o desmarca unidades solo desde la persona, en el tablero o la dotación.
 - Si acepta un reemplazo alguien ya anotado, conserva su lugar y la noche le cuenta a quien lo pidió (`por`). Si quien sale conducía, su unidad queda libre.
 - Las reglas de la base usan una holgura de hasta 1 hora por el cambio de horario; la app aplica la hora exacta.
 - La base exige que quien registra despachos esté anotado esa noche y sin unidad. Que sea justo el Bombero a Cargo lo controla la app, y la bitácora guarda quién lo hizo.
@@ -91,6 +91,7 @@ Reemplaza a asistenciag2n.netlify.app: reservas de cama, dotación, conductores,
 | 2026-12-23 | Hora de retiro según el horario de cada noche. |
 | 2026-12-23 | Ver guardia solo muestra fecha, estado propio y dotación; Despachos pasa bajo Bombero a cargo; los llamados se envían al guardar, sin borrador. |
 | 2026-12-23 | Cargar claves desde Excel (Bomberos → Cargar claves). El archivo no sale del equipo y no se guarda. |
+| 2026-12-24 | Un conductor para ambas unidades. **Reglas nuevas.** Resumen: unidades solo para ver y camas en una franja. |
 
 ## 7. Pendientes
 - Probar la fase 2 en el proyecto real con bomberos inventados.

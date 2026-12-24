@@ -89,7 +89,7 @@ export function reservar(b, fecha, tipo, hora, cfg) {
 export const confirmarUnidad = (b, fecha, u) => N.transaccion(async (leer) => {
   const n = await noche(leer, fecha);
   exigir(!n.gente[b.id] ? 'No estás anotado esa noche.' : n.cuartelero ? 'La unidad ya está en servicio por 38-2.' : n.unidades[u] ? 'Otro conductor ya confirmó esa unidad.'
-    : R.tieneUnidad(n, b.id) ? 'Ya confirmaste una unidad.' : b.conductor && b.unidades.includes(u) ? '' : 'No estás habilitado para conducir esa unidad.');
+    : b.conductor && b.unidades.includes(u) ? '' : 'No estás habilitado para conducir esa unidad.');
   return [set('noches/' + fecha, { ...n, unidades: { ...n.unidades, [u]: b.id } }), anotar('unidad_confirmada', u, fecha)];
 });
 

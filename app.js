@@ -487,7 +487,7 @@ function hojaDia(f, repintar = false) {
   else if (f < hoy.fecha) arriba = ficha('f', ICONO.calendario, 'Esta noche ya pasó');
   else arriba = mal ? ficha('f', ICONO.calendario, mal) : `<button class="p" data-a="reservar" data-v="${f}">Reservar cama</button>`;
   const conduce = (b) => (R.tieneUnidad(n, b.id) ? '<span class="et v">Conductor</span>' : '');
-  const puedo = mio && yo.conductor && f >= hoy.fecha && !n.cuartelero && !R.tieneUnidad(n, yo.id) ? yo.unidades.filter((u) => c.unidades.includes(u) && !n.unidades[u]) : [];
+  const puedo = mio && yo.conductor && f >= hoy.fecha && !n.cuartelero ? yo.unidades.filter((u) => c.unidades.includes(u) && !n.unidades[u]) : [];
   const fila = (b) => { const et = `${b === jefe ? '<span class="et a">A Cargo</span>' : ''}${b.calidad && b.calidad !== 'Operativo' ? `<span class="et">${b.calidad}</span>` : ''}${b.r.ext ? `<span class="et">Externo · ${esc(b.compania)}, ${esc(b.cuerpo)}</span>` : ''}${b.r.tipo === 'Parcial' ? `<span class="et">Se retira a las ${b.r.hora}</span>` : ''}${b.r.de ? `<span class="et">Reemplaza a ${nom(b.r.de)}</span>` : ''}${conduce(b)}`;
     return `<li class="persona">${avatar(b)}<div><b>${esc(R.nombreCorto(b.nombre))}</b>${b.cargo || et ? `<div class="fila chicos">${b.cargo ? `<span class="suave">${esc(b.cargo)}</span>` : ''}${et}</div>` : ''}</div><span class="ins">${ins(b.especialidades)}</span></li>`; };
   const des = S.enviados[f] || [], alto = $hoja.scrollTop;
@@ -593,13 +593,13 @@ function filasDotacion(f, n) {
 }
 function panelResumen() {
   const f = S.dia, n = nocheDe(f), hoy = R.ahora().fecha, c = S.cfg, { jefe, lista } = R.dotacion(n, S.bomberos), v = vencidos(), quien = (id) => lista.find((b) => b.id === id) || { nombre: nombreDe(id, n) };
-  const uni = c.unidades.map((u) => { const id = n.unidades[u]; return `<div class="uni ${R.enServicio(n, u) ? 'on' : ''}"><b>${esc(u)}</b><span class="clave">${sello(n, u)}</span>${n.cuartelero ? '<p>En servicio por 38-2</p>' : id ? `<p class="cond">${avatar(quien(id), 'ch')}${esc(R.nombreCorto(nombreDe(id, n)))}</p><button class="mini" data-a="liberar" data-v="${f}|${esc(u)}">Liberar</button>` : '<p>Sin conductor</p>'}</div>`; }).join('');
+  const uni = c.unidades.map((u) => { const id = n.unidades[u]; return `<div class="uni ${R.enServicio(n, u) ? 'on' : ''}"><b>${esc(u)}</b><span class="clave">${sello(n, u)}</span>${n.cuartelero ? '<p>En servicio por 38-2</p>' : id ? `<p class="cond">${avatar(quien(id), 'ch')}${esc(R.nombreCorto(nombreDe(id, n)))}</p>` : '<p>Sin conductor</p>'}</div>`; }).join('');
   const esp = {}; lista.filter((b) => !R.tieneUnidad(n, b.id)).forEach((b) => R.insignias(b.especialidades).forEach((i) => { (esp[i.sigla] ??= { ...i, k: 0 }).k++; }));
   const orden = ['T', ...Object.keys(R.ESPECIALIDADES)], le = Object.values(esp).sort((a, b) => orden.indexOf(a.sigla) - orden.indexOf(b.sigla));
   return `<div class="fila entre dia-cab"><h1 class="mes">${f === hoy ? 'Hoy, ' : ''}${R.fechaLarga(f).replace(', ', ' ')}</h1><div class="fila">${f === hoy ? '' : '<button class="mini" data-a="hoy">Volver a hoy</button>'}<label class="elige" title="Elegir otra fecha">${ICONO.calendario}<input id="dia-r" type="date" value="${f}" aria-label="Elegir fecha"></label></div></div>
     ${v.length ? `<button class="alerta" data-a="tab" data-v="despachos">${plural(v.length, 'llamado')} sin enviar. Revisar</button>` : ''}
     <div class="unis">${uni}</div>
-    <div class="cajas claras bajas"><div><b>${R.ocupadas(n)}</b><span>de ${R.camas(c)} camas</span></div><div><b>${n.hombres.length}</b><span>de ${c.camasHombres} hombres</span></div><div><b>${n.mujeres.length}</b><span>de ${c.camasMujeres} mujeres</span></div></div>
+    <dl class="franja-c"><div><dt>Camas</dt><dd><b>${R.ocupadas(n)}</b>/${R.camas(c)}</dd></div><div><dt>Hombres</dt><dd><b>${n.hombres.length}</b>/${c.camasHombres}</dd></div><div><dt>Mujeres</dt><dd><b>${n.mujeres.length}</b>/${c.camasMujeres}</dd></div></dl>
     <div class="cargo">${jefe ? avatar(jefe, 'gr') : `<span class="icono">${ICONO.persona}</span>`}<span><small>Bombero a cargo</small><b>${jefe ? esc(R.nombreCorto(jefe.nombre)) : 'Sin asignar'}</b></span><button class="mini" data-a="noche" data-v="${f}">Editar noche</button></div>
     <section class="bloque junto"><h2>Dotación de guardia</h2>${filasDotacion(f, n)}${le.length ? `<h3>Especialidades</h3><ul class="esp">${le.map((i) => `<li><span class="in" style="background:${i.color}">${i.sigla}</span><span>${i.nombre}</span><b>${i.k}</b></li>`).join('')}</ul>` : ''}</section>
     <section class="bloque junto"><h2>Ver los mensajes animados</h2><p class="suave">Vista previa de lo que ve el bombero. Toca de nuevo para ver otra versión.</p><div class="fila"><button class="mini" data-a="ver-fiesta" data-v="cumplio">🎉 Obligación cumplida</button><button class="mini" data-a="ver-fiesta" data-v="guardian">🏅 Guardián Permanente</button></div></section>`;
@@ -621,9 +621,10 @@ function hojaNoche(f, repintar = false) {
 const enNoche = (v) => { const [f, id] = v.split('|'); return { f, id, n: nocheDe(f), b: R.dotacion(nocheDe(f), S.bomberos).lista.find((x) => x.id === id) }; };
 function hojaPuesto(v) {
   const { f, id, n, b } = enNoche(v); if (!b) return hojaNoche(f);
-  const mias = S.cfg.unidades.filter((u) => n.unidades[u] === id), otras = b.conductor && !n.cuartelero && !mias.length ? b.unidades.filter((u) => !n.unidades[u]) : [];
-  abrirHoja(`<div class="fila entre"><div class="quien">${avatar(b, 'gr')}<b>${esc(b.nombre)}</b></div><button class="mini" data-a="cerrar">Cerrar</button></div><p class="suave">${R.fechaLarga(f).replace(', ', ' ')}</p>${n.cuartelero && b.conductor ? '<p>Hay Cuartelero: las unidades ya están en servicio por 38-2.</p>' : ''}
-    ${mias.map((u) => `<button data-a="liberar" data-v="${f}|${esc(u)}">Liberar ${esc(u)}</button>`).join('')}${otras.map((u) => `<button data-a="unidad-a" data-v="${f}|${id}|${esc(u)}">Poner ${esc(u)} en servicio</button>`).join('')}
+  const puede = b.conductor ? S.cfg.unidades.filter((u) => b.unidades.includes(u) || n.unidades[u] === id) : [];
+  const marcas = !puede.length ? '' : n.cuartelero ? '<p class="suave">Hay Cuartelero: las unidades ya están en servicio por 38-2.</p>' : `<div class="grupo"><h3>Conductor de</h3><div class="ops">${puede.map((u) => { const de = n.unidades[u], mia = de === id;
+    return `<button class="op marca" role="switch" aria-checked="${mia}" data-a="unidad-t" data-v="${f}|${id}|${esc(u)}" ${de && !mia ? 'disabled' : ''}><i>${mia ? ICONO.listo : ''}</i>${esc(u)}${de && !mia ? ` <small>la lleva ${esc(R.nombreCorto(nombreDe(de, n)))}</small>` : ''}</button>`; }).join('')}</div></div>`;
+  abrirHoja(`<div class="fila entre"><div class="quien">${avatar(b, 'gr')}<b>${esc(b.nombre)}</b></div><button class="mini" data-a="cerrar">Cerrar</button></div><p class="suave">${R.fechaLarga(f).replace(', ', ' ')}</p>${marcas}
     <form data-f="quitar" data-v="${esc(v)}"><label>Motivo para quitarlo de esta noche<input name="motivo" maxlength="200" minlength="3" required></label><p class="error" role="alert"></p><div class="fila"><button class="peligro">Quitar de la noche</button><button type="button" data-a="noche" data-v="${f}">Volver</button></div></form>`);
 }
 function hojaAnotar(v) {
@@ -719,8 +720,15 @@ const ACC_A = {
   noche: (f) => hojaNoche(f), hoy: () => irDia(R.ahora().fecha), puesto: hojaPuesto, anotar: hojaAnotar, 'anotar-a': hojaAnotarA, externo: hojaExterno, csv,
   'ver-fiesta'(k) { S.fiesta = (S.fiesta || 0) + 1; festejar(k, S.fiesta % 2 ? S.cfg.grupoAlto : S.cfg.grupoBajo, S.fiesta); },
   async cuart(f) { const pon = !nocheDe(f).cuartelero; await D.cambiarNoche(f, 'cuartelero', pon ? 'Presente' : 'Ausente', (n) => ({ ...n, cuartelero: pon })); avisar(`${fechaCorta(f).slice(0, 5)}: ${pon ? 'con' : 'sin'} Cuartelero.`); },
-  async liberar(v) { const [f, u] = v.split('|'), n = nocheDe(f), de = $hoja.open; await D.cambiarNoche(f, 'liberar_unidad', `${u}, ${nombreDe(n.unidades[u], n)}`, (x) => { const { [u]: _, ...r } = x.unidades; return { ...x, unidades: r }; }); if (de) hojaNoche(f); avisar(`${u} liberada.`); },
-  async 'unidad-a'(v) { const [f, id, u] = v.split('|'); await D.cambiarNoche(f, 'unidad_confirmada_admin', `${u}, ${nombreDe(id, nocheDe(f))}`, (n) => { if (!n.gente[id]) throw new D.Aviso('Ya no está anotado esa noche.'); if (n.unidades[u]) throw new D.Aviso('Esa unidad ya tiene conductor.'); return { ...n, unidades: { ...n.unidades, [u]: id }, aCargoManual: n.aCargoManual === id ? null : n.aCargoManual }; }); hojaNoche(f); avisar(`${u} en servicio.`); },
+  async 'unidad-t'(v) {
+    const [f, id, u] = v.split('|'), quita = nocheDe(f).unidades[u] === id;
+    await D.cambiarNoche(f, quita ? 'liberar_unidad' : 'unidad_confirmada_admin', `${u}, ${nombreDe(id, nocheDe(f))}`, (n) => {
+      if (!n.gente[id]) throw new D.Aviso('Ya no está anotado esa noche.'); if (!quita && n.unidades[u]) throw new D.Aviso('Esa unidad ya tiene conductor.');
+      const { [u]: _, ...otras } = n.unidades; return { ...n, unidades: quita ? otras : { ...otras, [u]: id } };
+    });
+    S.noches[f] = { ...nocheDe(f), unidades: Object.fromEntries([...Object.entries(nocheDe(f).unidades).filter(([x]) => x !== u), ...(quita ? [] : [[u, id]])]) };
+    hojaPuesto(`${f}|${id}`); avisar(quita ? `${u} quedó sin conductor` : `${u} en servicio`);
+  },
   'da-nuevo': () => hojaDespA(), 'da-editar': (id) => hojaDespA(despA(id)), async 'da-enviar'(id) { await D.enviarDespachoAdmin(despA(id)); avisar('Marcado como enviado.'); },
   'da-borrar': (id) => { const d = despA(id); hojaConfirmar('Eliminar llamado', `${fechaCorta(d.fecha)} ${d.hora}, ${esc(d.clave)}, ${esc(d.direccion)}. No se puede deshacer.`, 'da-borrar-si', id, 'Eliminar'); }, async 'da-borrar-si'(id) { await D.eliminarDespachoAdmin(despA(id)); cerrarHoja(); avisar('Llamado eliminado.'); },
   vista: (v) => { S.vista = v; pintar(); }

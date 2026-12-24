@@ -195,12 +195,12 @@ service cloud.firestore {
           && n.hombres == v.hombres.concat(mio(y, f.sexo == 'M')) && n.mujeres == v.mujeres.concat(mio(y, f.sexo == 'F'))
           && n.iniciales == v.iniciales.concat(mio(y, f.calidad != 'Operativo')) && cabe(f, n, 0, 0);
       }
-      // 3) El conductor pone una unidad en servicio. No la puede retirar.
+      // 3) El conductor pone una unidad en servicio, de a una; puede llevar varias. No la puede retirar.
       function conduce(y, f, n, v) {
         let dif = n.unidades.diff(v.unidades);
         return f.conductor == true && v.cuartelero == false
           && dif.affectedKeys().size() == 1 && dif.addedKeys().size() == 1 && dif.addedKeys().hasOnly(f.unidades)
-          && !(y in v.unidades.values()) && y in n.unidades.values();
+          && n.unidades.values().toSet() == v.unidades.values().toSet().union([y].toSet());
       }
       // 4) Aceptar un reemplazo: sale quien lo pidió (o) y entra, o ya estaba, quien acepta.
       function listaBien(nueva, vieja, y, o, entro) {
@@ -221,8 +221,10 @@ service cloud.firestore {
             ? (v.gente[y].por == null && n.gente[y].diff(v.gente[y]).affectedKeys().hasOnly(['por'])
               && momento(4) <= fecha + 'T' + param('limiteReemplazo', '23:00'))
             : n.gente[y] == {'tipo': v.gente[o].tipo, 'hora': v.gente[o].hora, 'de': o, 'por': null})
-          && !(o in n.unidades.values()) && n.unidades.size() == v.unidades.size() - (manejaba ? 1 : 0)
-          && n.unidades.diff(v.unidades).affectedKeys().size() == (manejaba ? 1 : 0)
+          && (manejaba
+            ? (n.unidades.diff(v.unidades).affectedKeys() == n.unidades.diff(v.unidades).removedKeys()
+              && n.unidades.values().toSet() == v.unidades.values().toSet().difference([o].toSet()))
+            : n.unidades == v.unidades)
           && n.cuartelero == v.cuartelero && n.aCargoManual == (v.aCargoManual == o ? null : v.aCargoManual);
       }
 
