@@ -25,7 +25,7 @@ Reemplaza a asistenciag2n.netlify.app: reservas de cama, dotación, conductores,
 - **Cambio de clave:** se crea una cuenta nueva y se borra el vínculo de la anterior. La cuenta vieja queda sin acceso en Authentication; se puede borrar a mano desde la consola.
 - Sesión: se cierra tras 4 minutos sin uso (ajustable; 0 = nunca).
 - El bombero no cancela su reserva: pide reemplazo. No hay perfil Oficial de solo lectura.
-- Un Honorario y un Postulante siempre tienen obligación 0. La obligación puede ser cualquier número de 0 a 31 (hay reducciones autorizadas); falta definir en qué grupo del informe va quien no tiene 8, 2 ni 0.
+- Un Honorario y un Postulante siempre tienen obligación 0. La obligación puede ser cualquier número de 0 a 31 (hay reducciones autorizadas); en el informe, quien tiene una reducción por excepción sigue en el grupo de 8 (decidido el 23-12-2026; hoy es el caso de una obligación de 5).
 - Calidad: Operativo, Inicial o Postulante, en ese orden de jerarquía. Inicial y Postulante comparten el tope por noche (1, ajustable) y nunca quedan a cargo.
 - Lista de bomberos: se ordena por la primera especialidad que tenga en R, C, T, RIT, A, H y luego por antigüedad.
 - Importar Excel reconoce por número de registro, nunca elimina y muestra los cambios antes de grabar.
@@ -93,4 +93,5 @@ Reemplaza a asistenciag2n.netlify.app: reservas de cama, dotación, conductores,
 ## 7. Pendientes
 - Probar la fase 2 en el proyecto real con bomberos inventados.
 - Confirmar la ubicación de Firestore.
-- Fases 4 (informes) y 5 (migración).
+- Informes (fase 4): quedan para el final, a pedido del usuario. Firma el Teniente Tercero de turno, es decir, quien tenga ese cargo en la nómina al emitirlo.
+- Migración (fase 5): por decidir si se trae el historial o se parte en limpio.
