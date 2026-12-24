@@ -67,6 +67,7 @@ Reemplaza a asistenciag2n.netlify.app: reservas de cama, dotación, conductores,
 | `app.js` | Arranque, navegación y pantallas |
 | `reglas.js` | Reglas de negocio puras |
 | `datos.js` | Operaciones sobre la base; toda escritura deja bitácora |
+| `informes.js` | Informe mensual (PDF) y asistencia por fechas (PDF y Excel) |
 | `nube.js` | Única conexión con Firebase (se agregó a la lista original para poder probar sin internet) |
 | `firestore.rules` | Seguridad. Cada cambio se pega en Firebase → Firestore → Reglas → Publicar |
 | `demo/simulador-reglas.js` | Intérprete de `firestore.rules` para probar la seguridad sin conexión |
@@ -92,9 +93,12 @@ Reemplaza a asistenciag2n.netlify.app: reservas de cama, dotación, conductores,
 | 2026-12-23 | Ver guardia solo muestra fecha, estado propio y dotación; Despachos pasa bajo Bombero a cargo; los llamados se envían al guardar, sin borrador. |
 | 2026-12-23 | Cargar claves desde Excel (Bomberos → Cargar claves). El archivo no sale del equipo y no se guarda. |
 | 2026-12-24 | Un conductor para ambas unidades. **Reglas nuevas.** Resumen: unidades solo para ver y camas en una franja. |
+| 2026-12-24 | Fase 4: informes mensual y por fechas. |
 
 ## 7. Pendientes
 - Probar la fase 2 en el proyecto real con bomberos inventados.
 - Confirmar la ubicación de Firestore.
-- Informes (fase 4): quedan para el final, a pedido del usuario. Firma el Teniente Tercero de turno, es decir, quien tenga ese cargo en la nómina al emitirlo.
+- Informes: comparar con un informe real anterior y ajustar el formato. Falta el texto de introducción (Orden del Día N°062/2025).
+- **Por decidir:** la noche del último día del mes cuenta para ese mes en el avance del bombero y en Estadísticas (fecha de inicio), pero para el mes siguiente en el informe (fecha del día siguiente).
+- Informes, reglas: firma quien tenga el cargo Teniente 3° en la nómina; la imagen solo se usa si es de esa persona. "R" marca tanto a quien cubrió un reemplazo como a quien se le cuenta la noche hecha por otro ya anotado. Solo cuentan noches terminadas.
 - Puesta en marcha: se parte en limpio el 1 de enero de 2027, sin migrar historial (decidido el 23-12-2026). Diciembre se cierra en la app anterior.

@@ -60,6 +60,7 @@ export const HORA = serverTimestamp();
 export const nuevoId = () => doc(collection(db, 'bomberos')).id;
 export async function leer(ruta) { const s = await getDoc(doc(db, ruta)); return s.exists() ? { id: s.id, ...s.data() } : null; }
 export const leerTodo = async (col) => (await getDocs(collection(db, col))).docs.map((d) => ({ id: d.id, ...d.data() }));
+export const leerDonde = async (col, cond) => (await getDocs(query(collection(db, col), ...cond.map((c) => where(...c))))).docs.map((d) => ({ id: d.id, ...d.data() }));
 export function escuchar(ruta, cb, err) {
   if (ruta.split('/').length % 2 === 0) return onSnapshot(doc(db, ruta), (s) => cb(s.exists() ? { id: s.id, ...s.data() } : null), err);
   return onSnapshot(collection(db, ruta), (q) => cb(q.docs.map((d) => ({ id: d.id, ...d.data() }))), err);

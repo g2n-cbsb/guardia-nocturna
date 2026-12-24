@@ -2,6 +2,7 @@
 import * as N from './nube.js';
 import * as D from './datos.js';
 import * as R from './reglas.js';
+import * as I from './informes.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $app = $('#app'), $hoja = $('#hoja');
@@ -114,7 +115,7 @@ function pintar() {
   if (esAdmin()) { pintarLista(); pintarAdmins(); listaBitacora(); verTab(); }
 }
 // Repinta por datos nuevos, salvo donde el Administrador puede estar escribiendo.
-function refrescar() { if (esAdmin() && ['bomberos', 'config'].includes(S.tab)) { if (S.hoja && $hoja.open) hojaNoche(S.hoja.fecha, true); return; } const y = scrollY; pintar(); scrollTo(0, y); }
+function refrescar() { if (esAdmin() && ['bomberos', 'config', 'informes'].includes(S.tab)) { if (S.hoja && $hoja.open) hojaNoche(S.hoja.fecha, true); return; } const y = scrollY; pintar(); scrollTo(0, y); }
 function pantalla() {
   if (!N.configurado) return `<main class="centro">${portada('Falta conectar Firebase', 'Pega los datos del proyecto en config.js')}</main>`;
   if (S.user === undefined) return '<main class="centro"><p class="suave">Cargando…</p></main>';
@@ -154,9 +155,9 @@ function cuentaNueva() {
 const datosFicha = (b) => `<dl class="datos"><dt>Registro</dt><dd class="mono">${b.registro}</dd><dt>Tipo</dt><dd>${b.tipo}</dd><dt>Calidad</dt><dd>${b.calidad}</dd>
   <dt>Cargo</dt><dd>${esc(b.cargo) || 'Sin cargo'}</dd><dt>Obligación mensual</dt><dd>${b.obligacion ? b.obligacion + ' guardias' : 'Sin obligación mensual'}</dd>
   <dt>Conductor</dt><dd>${b.conductor ? esc(b.unidades.join(' y ')) : 'No'}</dd><dt>Especialidades</dt><dd><span class="ins" style="max-width:none">${ins(b.especialidades) || 'Ninguna'}</span></dd></dl>`;
-const TABS = [['resumen', 'Resumen'], ['reservas', 'Reservas'], ['cuartelero', 'Cuartelero'], ['despachos', 'Despachos'], ['bomberos', 'Bomberos'], ['estadisticas', 'Estadísticas'], ['bitacora', 'Bitácora'], ['config', 'Configuración']];
+const TABS = [['resumen', 'Resumen'], ['reservas', 'Reservas'], ['cuartelero', 'Cuartelero'], ['despachos', 'Despachos'], ['bomberos', 'Bomberos'], ['estadisticas', 'Estadísticas'], ['informes', 'Informes'], ['bitacora', 'Bitácora'], ['config', 'Configuración']];
 function panel() {
-  const P = { resumen: panelResumen, reservas: panelReservas, cuartelero: panelCuartelero, despachos: panelDespachos, bomberos: pantallaBomberos, estadisticas: panelEstadisticas, bitacora: panelBitacora, config: pantallaConfig };
+  const P = { resumen: panelResumen, reservas: panelReservas, cuartelero: panelCuartelero, despachos: panelDespachos, bomberos: pantallaBomberos, estadisticas: panelEstadisticas, informes: panelInformes, bitacora: panelBitacora, config: pantallaConfig };
   const listo = ['bomberos', 'config'].includes(S.tab) || (S.bomberos && S.listo);
   return `${barra(S.cuenta.nombre, 'Administrador')}<nav aria-label="Secciones">${TABS.map(([id, n]) => `<button data-a="tab" data-v="${id}" ${S.tab === id ? 'aria-current="page"' : ''}>${n}</button>`).join('')}</nav></header><main class="guardia">${listo ? P[S.tab]() : '<p class="suave">Cargando…</p>'}</main>`;
 }
@@ -215,6 +216,7 @@ const hojaConfirmar = (t, texto, accion, v, boton) => abrirHoja(`${cab(t)}<p>${t
 
 // ---------- Importar nómina ----------
 let analisis = null;
+const cargarScript = (src, que) => new Promise((ok, mal) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { s.remove(); mal(new D.Aviso(`No se pudo cargar ${que}. Revisa tu conexión.`)); }; document.head.append(s); });
 function cargarExcel() {
   if (window.ExcelJS) return Promise.resolve(window.ExcelJS);
   return new Promise((ok, mal) => {
@@ -310,7 +312,7 @@ function pantallaConfig() {
     <div class="dos"><label>Noche de guardia<input id="ext-f" type="date"></label><label>Nuevo término<input id="ext-h" type="datetime-local"></label></div><div><button type="button" class="mini" data-a="ext-mas">Agregar extensión</button></div></div></section>
     <section class="bloque"><h2>Sesión e informe</h2>${num('inactividadMin', 'Cerrar sesión tras (minutos sin uso)', '0 = no cerrar nunca.')}
     <label>Texto de introducción del informe<textarea name="introInforme" maxlength="5000" placeholder="Cita de la Orden del Día">${esc(c.introInforme)}</textarea></label><p class="error" role="alert"></p><button class="p">Guardar configuración</button></section></form>
-    <form data-f="firma" class="bloque"><h2>Firma del informe mensual</h2><div class="dos"><label>Nombre de quien firma<input name="nombre" maxlength="100" value="${esc(f.nombre)}"></label><label>Cargo<input name="cargo" maxlength="100" value="${esc(f.cargo)}"></label></div>
+    <form data-f="firma" class="bloque"><h2>Firma del informe mensual</h2><p class="suave">Firma el Teniente 3° de la nómina. Escribe de quién es la imagen: si cambia el titular, la app deja de usarla.</p><div class="dos"><label>Nombre del dueño de la firma<input name="nombre" maxlength="100" value="${esc(f.nombre)}"></label><label>Cargo<input name="cargo" maxlength="100" value="${esc(f.cargo)}"></label></div>
     <div class="dos">${['firma', 'timbre'].map((k) => `<div class="campo"><label>${k === 'firma' ? 'Imagen de la firma' : 'Imagen del timbre'}<input type="file" accept="image/*" data-img="${k}"></label><div id="v-${k}">${vista(k)}</div></div>`).join('')}</div>
     <p class="suave">Solo los Administradores pueden ver estas imágenes.</p><p class="error" role="alert"></p><button class="p">Guardar firma</button></form>
     <section class="bloque"><h2>Administradores</h2><div id="admins"></div><form data-f="invitar"><div class="dos"><label>Nombre<input name="nombre" minlength="3" maxlength="100" required></label><label>Correo<input name="correo" type="email" required></label></div>
@@ -680,6 +682,42 @@ function csv() {
   descargar('\ufeff' + F.map((f) => f.map(q).join(';')).join('\r\n'), `Estadisticas guardia ${S.mes}.csv`, 'text/csv');
 }
 
+// ---- Informes ----
+const CARGO_FIRMA = 'Teniente Tercero';
+// Nombre de quien firma y sus imágenes. Si la firma guardada es de otra persona, no se usa.
+function quienFirma() {
+  const t = I.firmante(S.bomberos), g = S.firma || {}, igual = (a, b) => R.normal(a).split(/\s+/).slice(0, 2).join(' ') === R.normal(b).split(/\s+/).slice(0, 2).join(' '), nombre = t?.nombre || g.nombre || '', ajena = !!(t && g.nombre && (g.firma || g.timbre) && !igual(t.nombre, g.nombre));
+  return { nombre, cargo: t ? CARGO_FIRMA : g.cargo || CARGO_FIRMA, firma: ajena ? '' : g.firma || '', timbre: g.timbre || '', titular: t, ajena: ajena ? g.nombre : '' };
+}
+function panelInformes() {
+  const hoy = R.ahora().fecha, fin = I.rangoMes(S.mes).hasta, f = quienFirma(), ojo = [];
+  if (hoy < R.masDias(fin, 0)) ojo.push(hoy.slice(0, 7) < S.mes ? 'Este mes aún no empieza.' : 'El mes no ha terminado: el informe incluye solo las noches ya hechas.');
+  if (!f.titular) ojo.push(f.nombre ? `Nadie tiene el cargo Teniente 3° en la nómina. Firmará ${esc(f.nombre)}, según Configuración.` : 'Nadie tiene el cargo Teniente 3° en la nómina: el informe saldrá sin nombre de quien firma.');
+  if (f.ajena) ojo.push(`La firma guardada es de ${esc(f.ajena)}, no del Teniente 3° actual. No se incluirá hasta que la cambies en Configuración.`);
+  else if (!f.firma) ojo.push('No hay imagen de firma: quedará la línea para firmar a mano.');
+  if (!S.cfg.introInforme) ojo.push('Falta el texto de introducción con la cita de la Orden del Día. Se escribe en Configuración.');
+  const r = I.rangoMes(S.mes);
+  return `<h1>Informes</h1>${navMes()}<section class="bloque"><h2>Informe mensual</h2><p class="suave">Asistencia por grupo, conductores, beneficio de cuota de guardián y despachos, con firma y timbre.</p>${ojo.map((x) => `<p class="ojo">${x}</p>`).join('')}<div><button class="p" data-a="pdf-mes">Descargar PDF</button></div></section>
+    <form class="bloque" data-f="rango"><h2>Asistencia por fechas</h2><div class="dos"><label>Desde<input name="desde" type="date" value="${r.desde}" required></label><label>Hasta<input name="hasta" type="date" value="${r.hasta}" required></label></div><p class="error" role="alert"></p><div class="fila"><button class="p" name="t" value="pdf">Descargar PDF</button><button name="t" value="excel">Descargar Excel</button></div></form>
+    <p class="suave">Una guardia aparece con la fecha del día siguiente: el día 1 corresponde a la última noche del mes anterior.</p>`;
+}
+async function cargarPdf() {
+  if (!window.jspdf) await cargarScript('https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js', 'el generador de PDF');
+  if (!window.jspdf.jsPDF.API.autoTable) await cargarScript('https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js', 'el generador de PDF');
+  return window.jspdf;
+}
+async function escudoPdf() {
+  const i = new Image(); i.src = $('.barra img').src; await i.decode(); const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 420; x.fillStyle = '#fff'; x.fillRect(0, 0, 420, 420); x.drawImage(i, 0, 0, 420, 420); return c.toDataURL('image/jpeg', 0.92);
+}
+async function datosInforme(r) {
+  const n = I.nochesDe(r), cond = [['fecha', '>=', n.desde], ['fecha', '<=', n.hasta]], [l, despachos] = await Promise.all([N.leerDonde('noches', cond), N.leerDonde('despachos', cond)]);
+  return { noches: Object.fromEntries(l.map((x) => [x.fecha, x])), despachos, bomberos: S.bomberos, cfg: S.cfg, hoy: R.ahora().fecha };
+}
+async function pdfMes() {
+  avisar('Preparando el informe'); const mes = S.mes, [X, escudo, d] = await Promise.all([cargarPdf(), escudoPdf(), datosInforme(I.rangoMes(mes))]);
+  descargar(I.pdfMensual(X, { ...d, mes, escudo, firma: quienFirma() }).output('arraybuffer'), `Informe Guardia Nocturna ${mes}.pdf`, 'application/pdf'); avisar('Informe descargado');
+}
+
 // ---- Bitácora ----
 const EVENTO = { reserva_creada: 'Reservó cama', reserva_creada_admin: 'Anotó a', cancelacion: 'Quitó a', alta_externo: 'Agregó externo', cuartelero: 'Cuartelero', liberar_unidad: 'Liberó unidad', unidad_confirmada: 'Puso en servicio', unidad_confirmada_admin: 'Puso en servicio', a_cargo_manual: 'Bombero a cargo',
   reemplazo_solicitado: 'Pidió reemplazo', reemplazo_cancelado: 'Canceló solicitud', reemplazo_rechazado: 'Rechazó reemplazo', reemplazo_aceptado: 'Aceptó reemplazo', despacho_creado: 'Creó despacho', despacho_editado: 'Editó despacho', despacho_enviado: 'Envió despacho', despacho_eliminado: 'Eliminó despacho',
@@ -701,6 +739,13 @@ function listaBitacora() {
 }
 
 const FORM_A = {
+  async rango(d) {
+    const r = { desde: d.get('desde'), hasta: d.get('hasta') }; if (r.hasta < r.desde) throw new D.Aviso('La fecha final debe ser posterior a la inicial.'); if (I.diasEntre(r.desde, r.hasta).length > 366) throw new D.Aviso('Elige un período de hasta un año.');
+    avisar('Preparando el archivo'); const x = { ...r, ...await datosInforme(r) }, n = `Asistencia ${r.desde} a ${r.hasta}`;
+    if (d.get('t') === 'excel') descargar(await I.excelRango(await cargarExcel(), x), n + '.xlsx');
+    else descargar(I.pdfRango(await cargarPdf(), { ...x, escudo: await escudoPdf() }).output('arraybuffer'), n + '.pdf', 'application/pdf');
+    avisar('Archivo descargado');
+  },
   async quitar(d, v) { const { f, id, n, b } = enNoche(v), m = d.get('motivo').trim(); if (m.length < 3) throw new D.Aviso('Escribe el motivo.'); await D.cambiarNoche(f, 'cancelacion', `${b.nombre}. Motivo: ${m}`, (x) => { if (!x.gente[id]) throw new D.Aviso('Ya no está anotado esa noche.'); return R.sinPersona(x, id, m, b.nombre); }); hojaNoche(f); avisar('Quitado de la noche.'); },
   async anotar(d, v) { const [f, id] = v.split('|'), b = buscarB(id), tipo = d.get('tipo'), h = horaRetiro(d); if (tipo === 'Parcial' && !R.retiroValido(h, f)) throw new D.Aviso('Elige a qué hora se retira.');
     await D.cambiarNoche(f, 'reserva_creada_admin', b.nombre + (tipo === 'Parcial' ? `, se retira a las ${h}` : ''), (n) => { if (n.gente[id]) throw new D.Aviso('Ya está anotado esa noche.'); return R.conReserva(n, b, tipo, h); }); hojaNoche(f); avisar('Bombero anotado.'); },
@@ -716,6 +761,7 @@ const FORM_A = {
   }
 };
 const ACC_A = {
+  'pdf-mes': pdfMes,
   async 'sin-foto'(id) { await D.quitarFoto(buscarB(id)); hojaFicha(buscarB(id)); avisar('Foto quitada.'); },
   noche: (f) => hojaNoche(f), hoy: () => irDia(R.ahora().fecha), puesto: hojaPuesto, anotar: hojaAnotar, 'anotar-a': hojaAnotarA, externo: hojaExterno, csv,
   'ver-fiesta'(k) { S.fiesta = (S.fiesta || 0) + 1; festejar(k, S.fiesta % 2 ? S.cfg.grupoAlto : S.cfg.grupoBajo, S.fiesta); },
@@ -802,7 +848,7 @@ addEventListener('click', async (ev) => {
 addEventListener('submit', async (ev) => {
   ev.preventDefault(); const f = ev.target, bt = $('button:not([type=button])', f); if (bt.disabled) return;
   const p = $('.error:last-of-type', f); if (p) p.textContent = ''; bt.disabled = true;
-  try { await FORM[f.dataset.f](new FormData(f), f.dataset.v, f); } catch (e) { mostrarError(e, f); } finally { bt.disabled = false; }
+  try { await FORM[f.dataset.f](new FormData(f, ev.submitter), f.dataset.v, f); } catch (e) { mostrarError(e, f); } finally { bt.disabled = false; }
 });
 addEventListener('input', (ev) => { if (ev.target.id === 'buscar') { S.buscar = ev.target.value; pintarLista(); }
   if (ev.target.id === 'filtro-b') { S.filtroB = ev.target.value; listaBitacora(); }

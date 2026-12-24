@@ -58,6 +58,7 @@ const suscribir = (toca, foto, cb, err) => {
 export const escuchar = (r, cb, err) => suscribir((x) => x === r || x.startsWith(r + '/'), () => { const v = ver(r); vigilar(Array.isArray(v) ? 'list' : 'get', r, v); return v; }, cb, err);
 const OP = { '==': (a, b) => a === b, '>=': (a, b) => a >= b, '<=': (a, b) => a <= b };
 export const escucharDonde = (col, cond, cb, err) => suscribir((x) => x.startsWith(col + '/'), () => { const v = ver(col).filter((d) => cond.every(([k, op, x]) => OP[op](d[k], x))); vigilar('list', col, v); return v; }, cb, err);
+export const leerDonde = async (col, cond) => { await espera(); const v = ver(col).filter((d) => cond.every(([k, op, x]) => OP[op](d[k], x))); vigilar('list', col, v); return v; };
 export const grabar = async (ops) => {
   await espera(); const ya = new Date();
   const listas = ops.map((o) => (o.op === 'del' ? o : { ...o, datos: Object.fromEntries(Object.entries(o.datos).map(([k, v]) => [k, v === HORA ? ya : structuredClone(v)])) }));
