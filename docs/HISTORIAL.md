@@ -81,6 +81,7 @@ Reemplaza a asistenciag2n.netlify.app: reservas de cama, dotación, conductores,
 | 2026-12-23 | Escudo de la 2ª Compañía; Postulantes sin obligación. |
 | 2026-12-23 | Fase 3: panel del Administrador. |
 | 2026-12-23 | Fotos, festejo, nueva ficha de la noche y cuadro "¿No podrás asistir?". **Reglas nuevas** (fotos). |
+| 2026-12-23 | Vista Bombero más compacta: sin línea roja ni camas en el calendario; despachos dentro de la ficha de la noche; reemplazos solo bajo el calendario; "Conductor" solo a quien puso una unidad en servicio. |
 
 ## 7. Pendientes
 - Probar la fase 2 en el proyecto real con bomberos inventados.
