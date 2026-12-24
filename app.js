@@ -262,7 +262,7 @@ function pantallaConfig() {
     ${num('grupoAlto', 'Obligación Grupo 1')}${num('grupoBajo', 'Obligación Grupo 2')}${num('umbralGuardian', 'Guardián Permanente desde')}</div></section>
     <section class="bloque"><h2>Unidades y despachos</h2><label>Unidades<input name="unidades" value="${esc(c.unidades.join(', '))}" required><span class="ayuda">Separadas por coma.</span></label>
     <label>Claves de despacho<textarea name="clavesDespacho" required>${esc(c.clavesDespacho.join(', '))}</textarea></label>
-    <div class="dos">${hora('ventanaInicio', 'Despachos desde', 'Noche de la guardia.')}${hora('ventanaFin', 'Despachos hasta', 'Día siguiente.')}${num('plazoBorradorH', 'Borrador vence en (horas)')}${hora('limiteReemplazo', 'Reemplazo de alguien ya anotado, hasta')}</div>
+    <div class="dos">${hora('ventanaInicio', 'Despachos desde', 'Noche de la guardia.')}${hora('ventanaFin', 'Despachos hasta', 'Día siguiente.')}${hora('limiteReemplazo', 'Reemplazo de alguien ya anotado, hasta')}</div>
     <div class="campo">Extensiones de la ventana de despachos<span class="ayuda">Para una noche puntual que necesita más plazo.</span><div id="exts">${filasExt()}</div>
     <div class="dos"><label>Noche de guardia<input id="ext-f" type="date"></label><label>Nuevo término<input id="ext-h" type="datetime-local"></label></div><div><button type="button" class="mini" data-a="ext-mas">Agregar extensión</button></div></div></section>
     <section class="bloque"><h2>Sesión e informe</h2>${num('inactividadMin', 'Cerrar sesión tras (minutos sin uso)', '0 = no cerrar nunca.')}
@@ -368,10 +368,12 @@ function inicioBombero() {
   const nombre = barra(R.nombreCorto(S.ficha.nombre), [S.ficha.cargo, S.ficha.tipo].filter(Boolean).join(' · ')) + '</header>';
   if (!S.bomberos || !S.listo) return `${nombre}<main><p class="suave">Cargando…</p></main>`;
   const a = R.ahora(), t = resumenMes(), hoy = R.dotacion(nocheDe(a.fecha), S.bomberos);
+  // De madrugada y hasta que cierra el plazo, la guardia en curso es la de ayer: por eso se revisan las dos noches.
+  const turno = [R.masDias(a.fecha, -1), a.fecha].filter((f) => R.ventanaDespachos(f, S.cfg, a) && R.dotacion(nocheDe(f), S.bomberos).jefe?.id === S.cuenta.bomberoId);
   return `${nombre}<main class="guardia">
     ${progreso(t)}
     ${bandeja()}
-    <button class="cargo" data-a="dia" data-v="${a.fecha}">${hoy.jefe ? avatar(hoy.jefe, 'gr') : `<span class="icono">${ICONO.persona}</span>`}<span><small>Bombero a cargo hoy</small><b>${hoy.jefe ? esc(R.nombreCorto(hoy.jefe.nombre)) : 'Sin asignar'}</b></span><span class="abre">Ver guardia${ICONO.abajo}</span></button>
+    <div class="mando"><button class="cargo" data-a="dia" data-v="${a.fecha}">${hoy.jefe ? avatar(hoy.jefe, 'gr') : `<span class="icono">${ICONO.persona}</span>`}<span><small>Bombero a cargo hoy</small><b>${hoy.jefe ? esc(R.nombreCorto(hoy.jefe.nombre)) : 'Sin asignar'}</b></span><span class="abre">Ver guardia${ICONO.abajo}</span></button>${turno.map((f) => `<button class="sirena" data-a="despachos" data-v="${f}"><span aria-hidden="true">🚨</span>Despachos${f === a.fecha ? '' : ' del ' + fechaCorta(f).slice(0, 5)}${ICONO.flecha}</button>`).join('')}</div>
     ${calendario(a.fecha)}
     ${noPodre(a.fecha)}</main>`;
 }
@@ -435,26 +437,22 @@ function calendario(hoy, accion = 'dia') {
 const pendienteMia = (f) => S.enviadas.find((s) => s.fecha === f && s.estado === 'Pendiente');
 function hojaDia(f, repintar = false) {
   const n = nocheDe(f), yo = yoB(), hoy = R.ahora(), { jefe, lista } = R.dotacion(n, S.bomberos), c = S.cfg; verDespachos(f);
-  const mal = R.noPuedeReservar(n, yo, c, hoy.fecha), mio = n.gente[yo.id], esHoy = f === hoy.fecha, nom = (id) => esc(R.nombreCorto(S.bomberos.find((b) => b.id === id)?.nombre || 'otro bombero'));
+  const mal = R.noPuedeReservar(n, yo, c, hoy.fecha), mio = n.gente[yo.id], nom = (id) => esc(R.nombreCorto(S.bomberos.find((b) => b.id === id)?.nombre || 'otro bombero'));
   const ficha = (cl, ic, t, x = '') => `<p class="estado ${cl}">${ic}<span><b>${t}</b>${x ? ` ${x}` : ''}</span></p>`;
   let arriba;
   if (mio) arriba = ficha('h', ICONO.listo, f < hoy.fecha ? 'Estuviste de guardia' : 'Ya estás anotado', [mio.tipo === 'Parcial' ? `Te retiras a las ${mio.hora}` : '', mio.por ? `Esta noche le cuenta a ${nom(mio.por)}` : ''].filter(Boolean).join('. '));
   else if (f < hoy.fecha) arriba = ficha('f', ICONO.calendario, 'Esta noche ya pasó');
   else arriba = mal ? ficha('f', ICONO.calendario, mal) : `<button class="p" data-a="reservar" data-v="${f}">Reservar cama</button>`;
-  // De madrugada y hasta el cierre del plazo, la guardia en curso es la de ayer: su acceso también aparece en la ficha de hoy.
-  const turno = [...(esHoy ? [R.masDias(f, -1)] : []), f].filter((x) => R.ventanaDespachos(x, c, hoy) && R.dotacion(nocheDe(x), S.bomberos).jefe?.id === yo.id);
-  const llamados = turno.map((x) => `<button class="sirena" data-a="despachos" data-v="${x}"><span aria-hidden="true">🚨</span>Despachos${x === f ? '' : ' del ' + fechaCorta(x).slice(0, 5)}${ICONO.flecha}</button>`).join('');
   const conduce = (b) => (R.tieneUnidad(n, b.id) ? '<span class="et v">Conductor</span>' : '');
   const puedo = mio && yo.conductor && f >= hoy.fecha && !n.cuartelero && !R.tieneUnidad(n, yo.id) ? yo.unidades.filter((u) => c.unidades.includes(u) && !n.unidades[u]) : [];
   const fila = (b) => { const et = `${b === jefe ? '<span class="et a">A Cargo</span>' : ''}${b.calidad && b.calidad !== 'Operativo' ? `<span class="et">${b.calidad}</span>` : ''}${b.r.ext ? `<span class="et">Externo · ${esc(b.compania)}, ${esc(b.cuerpo)}</span>` : ''}${b.r.tipo === 'Parcial' ? `<span class="et">Se retira a las ${b.r.hora}</span>` : ''}${b.r.de ? `<span class="et">Reemplaza a ${nom(b.r.de)}</span>` : ''}${conduce(b)}`;
     return `<li class="persona">${avatar(b)}<div><b>${esc(R.nombreCorto(b.nombre))}</b>${b.cargo || et ? `<div class="fila chicos">${b.cargo ? `<span class="suave">${esc(b.cargo)}</span>` : ''}${et}</div>` : ''}</div><span class="ins">${ins(b.especialidades)}</span></li>`; };
   const des = S.enviados[f] || [], alto = $hoja.scrollTop;
   const dia = R.fechaLarga(f).replace(', ', ' ');
-  abrirHoja(`<div class="fila entre dia-cab"><div><h2 class="mes">${esHoy ? 'Hoy, ' : ''}${dia}</h2></div><button class="mini" data-a="cerrar">Cerrar</button></div>
+  abrirHoja(`<div class="fila entre dia-cab"><div><h2 class="mes">${dia}</h2></div><button class="mini" data-a="cerrar">Cerrar</button></div>
     ${arriba}
-    <div class="grupo">${estadoUnidades(n)}${n.cuartelero ? '<p class="suave">En servicio por 38-2</p>' : ''}${puedo.length ? `<div class="fila poner"><span>Poner en servicio:</span>${puedo.map((u) => `<button class="mini" data-a="unidad" data-v="${f}|${esc(u)}" aria-label="Poner ${esc(u)} en servicio">${esc(u)}</button>`).join('')}</div>` : ''}</div>
-    ${llamados ? `<div class="fila">${llamados}</div>` : ''}
-    <div class="grupo"><h3>${esHoy ? 'Dotación de la guardia de hoy' : 'Dotación de la guardia'}</h3>${lista.length ? `<ul class="lista">${lista.map(fila).join('')}</ul>` : '<p class="suave">Nadie se ha anotado.</p>'}</div>
+    ${puedo.length ? `<div class="fila poner"><span>Poner en servicio:</span>${puedo.map((u) => `<button class="mini" data-a="unidad" data-v="${f}|${esc(u)}" aria-label="Poner ${esc(u)} en servicio">${esc(u)}</button>`).join('')}</div>` : ''}
+    <div class="grupo"><h3>Dotación</h3>${lista.length ? `<ul class="lista">${lista.map(fila).join('')}</ul>` : '<p class="suave">Nadie se ha anotado.</p>'}</div>
     ${des.length ? `<h3>Llamados (${des.length})</h3><ul class="dota">${des.map((d) => `<li><div><b class="mono">${d.hora}</b> ${esc(d.clave)} · ${esc(d.unidad)}<br><span class="suave">${esc(d.direccion)}</span></div></li>`).join('')}</ul>` : ''}`, { fecha: f });
   if (repintar) $hoja.scrollTop = alto;
 }
@@ -469,28 +467,29 @@ function hojaBuscar(f) {
 }
 function hojaDespachos(f) {
   verBorradores(f); verDespachos(f);
-  const fila = (d, env) => `<li><div><b class="mono">${d.hora}</b> ${esc(d.clave)} · ${esc(d.unidad)} <span class="et ${env ? 'v' : ''}">${d.estado}</span><br><span class="suave">${esc(d.direccion)} · OBAC ${esc(d.obacNombre)} · ${plural(d.cantidad, 'bombero')}</span>${env ? '' : `<div class="fila chicos"><button class="mini p" data-a="d-enviar" data-v="${f}|${d.id}">Enviar</button><button class="mini" data-a="d-editar" data-v="${f}|${d.id}">Editar</button><button class="mini peligro" data-a="d-borrar" data-v="${f}|${d.id}">Eliminar</button></div>`}</div></li>`;
+  // Un llamado sin enviar solo existe si se cortó la conexión justo al guardarlo.
+  const fila = (d, env) => `<li><div><b class="mono">${d.hora}</b> ${esc(d.clave)} · ${esc(d.unidad)}${env ? '' : ' <span class="et r">Sin enviar</span>'}<br><span class="suave">${esc(d.direccion)}<br>OBAC ${esc(R.nombreCorto(d.obacNombre))} · dotación ${d.cantidad}</span>${env ? '' : `<div class="fila chicos"><button class="mini p" data-a="d-enviar" data-v="${f}|${d.id}">Enviar</button><button class="mini peligro" data-a="d-borrar" data-v="${f}|${d.id}">Eliminar</button></div>`}</div></li>`;
   const b = S.borradores[f] || [], e = S.enviados[f] || [];
-  abrirHoja(`<div id="despachos" hidden></div>${cab('Despachos')}<p>Guardia del ${R.fechaLarga(f)}</p><button class="p" data-a="d-nuevo" data-v="${f}">Agregar llamado</button>
-    ${b.length + e.length ? `<ul class="dota">${[...b.map((d) => fila(d, false)), ...e.map((d) => fila(d, true))].join('')}</ul>` : '<p class="suave">Aún no hay llamados registrados.</p>'}<p class="suave">El borrador solo lo ves tú. Al enviarlo queda visible para todos y ya no se puede cambiar.</p>`);
+  abrirHoja(`<div id="despachos" hidden></div>${cab('<span aria-hidden="true">🚨</span> Despachos')}<p class="suave">Guardia del ${R.fechaLarga(f).replace(', ', ' ')}</p><button class="p" data-a="d-nuevo" data-v="${f}">Agregar llamado</button>
+    ${b.length + e.length ? `<ul class="dota">${[...b.map((d) => fila(d, false)), ...e.map((d) => fila(d, true))].join('')}</ul>` : '<p class="suave">Aún no hay llamados registrados.</p>'}`);
 }
-function hojaDespacho(f, d) {
-  const c = S.cfg, l = R.dotacion(nocheDe(f), S.bomberos).lista, v = d || { hora: R.ahora().hora, unidad: c.unidades[0], clave: '', direccion: '', obacId: S.cuenta.bomberoId, cantidad: '' };
+function hojaDespacho(f) {
+  const c = S.cfg, l = R.dotacion(nocheDe(f), S.bomberos).lista, v = { hora: R.ahora().hora, unidad: c.unidades[0], clave: '', direccion: '', obacId: S.cuenta.bomberoId, cantidad: '' };
   const op = (x, t, s) => `<option value="${esc(x)}" ${x === s ? 'selected' : ''}>${esc(t)}</option>`;
-  abrirHoja(`${cab(d ? 'Editar llamado' : 'Agregar llamado')}<form data-f="despacho" data-v="${f}|${d?.id || ''}"><div class="dos"><label>Hora<input name="hora" type="time" value="${v.hora}" required></label><label>Unidad<select name="unidad">${c.unidades.map((u) => op(u, u, v.unidad)).join('')}</select></label>
-    <label>Clave<select name="clave" required><option value="">Elegir</option>${c.clavesDespacho.map((k) => op(k, k, v.clave)).join('')}</select></label><label>Bomberos que salieron<input name="cantidad" type="number" inputmode="numeric" min="1" max="50" value="${v.cantidad}" required></label></div>
+  abrirHoja(`${cab('Agregar llamado')}<form data-f="despacho" data-v="${f}|${D.idNuevo()}"><div class="dos"><label>Hora<input name="hora" type="time" value="${v.hora}" required></label><label>Unidad<select name="unidad">${c.unidades.map((u) => op(u, u, v.unidad)).join('')}</select></label>
+    <label>Clave<select name="clave" required><option value="">Elegir</option>${c.clavesDespacho.map((k) => op(k, k, v.clave)).join('')}</select></label><label>Cantidad de dotación (sin OBAC)<input name="cantidad" type="number" inputmode="numeric" min="1" max="50" value="${v.cantidad}" required></label></div>
     <label>Dirección<input name="direccion" maxlength="200" value="${esc(v.direccion)}" required></label><label>OBAC<select name="obacId">${l.map((b) => op(b.id, b.nombre, v.obacId)).join('')}</select></label>
-    <p class="error" role="alert"></p><button class="p">Guardar borrador</button></form>`);
+    <p class="suave">Se envía al guardar. Si algo quedó mal, lo corrige el Administrador.</p><p class="error" role="alert"></p><button class="p">Enviar llamado</button></form>`);
 }
 const solDe = (l, id) => { const s = l.find((x) => x.id === id); if (!s) throw new D.Aviso('Esa solicitud ya cambió. Vuelve a revisar.'); return s; };
 const desp = (v) => { const [f, id] = v.split('|'); return [f, S.borradores[f]?.find((d) => d.id === id)]; };
 const FORM_G = {
   async reservar(d, f) { await D.reservar(yoB(), f, d.get('tipo'), horaRetiro(d), S.cfg); hojaDia(f); avisar('Cama reservada.'); },
   async despacho(d, v) {
-    const [f, previo] = desp(v), b = S.bomberos.find((x) => x.id === d.get('obacId'));
+    const [f, previo] = desp(v), id = v.split('|')[1], b = S.bomberos.find((x) => x.id === d.get('obacId'));
     const n = { fecha: f, hora: d.get('hora'), unidad: d.get('unidad'), clave: d.get('clave'), direccion: d.get('direccion').trim(), obacId: d.get('obacId'), obacNombre: b?.nombre || '', cantidad: Number(d.get('cantidad')) };
     const mal = R.validarDespacho(n, S.cfg) || (R.ventanaDespachos(f, S.cfg, R.ahora()) ? '' : 'El plazo para registrar despachos de esa guardia terminó.'); if (mal) throw new D.Aviso(mal);
-    await D.guardarDespacho(n, previo, yoB()); hojaDespachos(f); avisar('Borrador guardado. Falta enviarlo.');
+    await D.registrarDespacho(id, n, yoB(), previo); hojaDespachos(f); avisar('Llamado enviado');
   }
 };
 const ACC_G = {
@@ -507,11 +506,10 @@ const ACC_G = {
   async 'rechazar-r'(v) { await D.rechazarSolicitud(solDe(S.recibidas, v)); avisar('Respuesta enviada.'); },
   async 'visto-r'(v) { await D.marcarVista(solDe(S.enviadas, v)); },
   async 'aceptar-r'(v) { const s = solDe(S.recibidas, v), si = await D.aceptarSolicitud(s, yoB(), S.cfg); avisar(si ? 'Aceptaste el reemplazo. Quedaste anotado.' : `${s.origenNombre} ya no está anotado esa noche.`); },
-  despachos: (f) => hojaDespachos(f), 'd-nuevo': (f) => hojaDespacho(f), 'd-editar': (v) => hojaDespacho(...desp(v)),
-  'd-enviar': (v) => hojaConfirmar('Enviar llamado', 'Después de enviarlo no podrás cambiarlo ni eliminarlo.', 'd-enviar-si', v, 'Enviar'),
-  async 'd-enviar-si'(v) { const [f, d] = desp(v); await D.enviarDespacho(d); hojaDespachos(f); avisar('Llamado enviado.'); },
-  'd-borrar': (v) => hojaConfirmar('Eliminar borrador', 'Se borrará este llamado.', 'd-borrar-si', v, 'Eliminar'),
-  async 'd-borrar-si'(v) { const [f, d] = desp(v); await D.eliminarDespacho(d); hojaDespachos(f); avisar('Borrador eliminado.'); }
+  despachos: (f) => hojaDespachos(f), 'd-nuevo': (f) => hojaDespacho(f),
+  async 'd-enviar'(v) { const [f, d] = desp(v); await D.enviarDespacho(d); hojaDespachos(f); avisar('Llamado enviado.'); },
+  'd-borrar': (v) => hojaConfirmar('Eliminar llamado', 'Este llamado no se alcanzó a enviar y se borrará.', 'd-borrar-si', v, 'Eliminar'),
+  async 'd-borrar-si'(v) { const [f, d] = desp(v); await D.eliminarDespacho(d); hojaDespachos(f); avisar('Llamado eliminado'); }
 };
 
 // ==================== Panel Administrador ====================
@@ -556,7 +554,7 @@ function panelResumen() {
   const esp = {}; lista.filter((b) => !R.tieneUnidad(n, b.id)).forEach((b) => R.insignias(b.especialidades).forEach((i) => { (esp[i.sigla] ??= { ...i, k: 0 }).k++; }));
   const orden = ['T', ...Object.keys(R.ESPECIALIDADES)], le = Object.values(esp).sort((a, b) => orden.indexOf(a.sigla) - orden.indexOf(b.sigla));
   return `<div class="fila entre dia-cab"><h1 class="mes">${f === hoy ? 'Hoy, ' : ''}${R.fechaLarga(f).replace(', ', ' ')}</h1><div class="fila">${f === hoy ? '' : '<button class="mini" data-a="hoy">Volver a hoy</button>'}<label class="elige" title="Elegir otra fecha">${ICONO.calendario}<input id="dia-r" type="date" value="${f}" aria-label="Elegir fecha"></label></div></div>
-    ${v.length ? `<button class="alerta" data-a="tab" data-v="despachos">${plural(v.length, 'despacho')} en borrador por más de ${c.plazoBorradorH} h. Revisar</button>` : ''}
+    ${v.length ? `<button class="alerta" data-a="tab" data-v="despachos">${plural(v.length, 'llamado')} sin enviar. Revisar</button>` : ''}
     <div class="unis">${uni}</div>
     <div class="cajas claras bajas"><div><b>${R.ocupadas(n)}</b><span>de ${R.camas(c)} camas</span></div><div><b>${n.hombres.length}</b><span>de ${c.camasHombres} hombres</span></div><div><b>${n.mujeres.length}</b><span>de ${c.camasMujeres} mujeres</span></div></div>
     <div class="cargo">${jefe ? avatar(jefe, 'gr') : `<span class="icono">${ICONO.persona}</span>`}<span><small>Bombero a cargo</small><b>${jefe ? esc(R.nombreCorto(jefe.nombre)) : 'Sin asignar'}</b></span><button class="mini" data-a="noche" data-v="${f}">Editar noche</button></div>
@@ -604,10 +602,10 @@ function hojaExterno(v) {
 }
 
 // ---- Despachos ----
-const filaDesp = (d, venc) => `<li class="con">${avatar(S.bomberos.find((b) => b.id === d.obacId) || { nombre: d.obacNombre })}<div><b>${fechaCorta(d.fecha).slice(0, 5)}</b> <span class="mono">${d.hora}</span> ${esc(d.clave)} · ${esc(d.unidad)} <span class="et ${d.estado === 'Enviado' ? 'v' : venc ? 'r' : ''}">${venc ? 'Vencido' : d.estado}</span><br><span class="suave">${esc(d.direccion)} · OBAC ${esc(d.obacNombre)} · ${plural(d.cantidad, 'bombero')}</span><div class="fila chicos">${d.estado === 'Borrador' ? `<button class="mini p" data-a="da-enviar" data-v="${d.id}">Marcar enviado</button>` : ''}<button class="mini" data-a="da-editar" data-v="${d.id}">Editar</button><button class="mini peligro" data-a="da-borrar" data-v="${d.id}">Eliminar</button></div></div></li>`;
+const filaDesp = (d, venc) => `<li class="con">${avatar(S.bomberos.find((b) => b.id === d.obacId) || { nombre: d.obacNombre })}<div><b>${fechaCorta(d.fecha).slice(0, 5)}</b> <span class="mono">${d.hora}</span> ${esc(d.clave)} · ${esc(d.unidad)} ${d.estado === 'Enviado' ? '' : '<span class="et r">Sin enviar</span>'}<br><span class="suave">${esc(d.direccion)}<br>OBAC ${esc(R.nombreCorto(d.obacNombre))} · dotación ${d.cantidad}</span><div class="fila chicos">${d.estado === 'Borrador' ? `<button class="mini p" data-a="da-enviar" data-v="${d.id}">Marcar enviado</button>` : ''}<button class="mini" data-a="da-editar" data-v="${d.id}">Editar</button><button class="mini peligro" data-a="da-borrar" data-v="${d.id}">Eliminar</button></div></div></li>`;
 function panelDespachos() {
   const v = vencidos(), ids = new Set(v.map((d) => d.id)), l = S.despMes && S.despMes.filter((d) => !ids.has(d.id)).sort((a, b) => b.fecha.localeCompare(a.fecha) || porHora(b, a));
-  return `<div class="fila entre"><h1>Despachos</h1><button class="mini p" data-a="da-nuevo">Agregar</button></div>${v.length ? `<section class="bloque"><h2>Vencidos (${v.length})</h2><p class="suave">Borradores con más de ${S.cfg.plazoBorradorH} horas sin enviar, de cualquier mes.</p><ul class="dota">${v.map((d) => filaDesp(d, true)).join('')}</ul></section>` : ''}
+  return `<div class="fila entre"><h1>Despachos</h1><button class="mini p" data-a="da-nuevo">Agregar</button></div>${v.length ? `<section class="bloque"><h2>Sin enviar (${v.length})</h2><p class="suave">Quedaron a medias, por ejemplo por falta de señal.</p><ul class="dota">${v.map((d) => filaDesp(d, true)).join('')}</ul></section>` : ''}
     ${navMes()}<section class="bloque">${!l ? '<p class="suave">Cargando…</p>' : l.length ? `<p class="suave">${plural(l.length, 'llamado')}</p><ul class="dota">${l.map((d) => filaDesp(d, false)).join('')}</ul>` : '<p class="suave">No hay llamados registrados este mes.</p>'}</section>`;
 }
 const despA = (id) => { const d = [...(S.despMes || []), ...S.vencer].find((x) => x.id === id); if (!d) throw new D.Aviso('Ese llamado ya no existe.'); return d; };
@@ -616,8 +614,8 @@ function hojaDespA(d) {
   const l = S.bomberos.filter((b) => b.calidad === 'Operativo').sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).map((b) => [b.id, b.nombre]); if (v.obacId && !l.some(([i]) => i === v.obacId)) l.unshift([v.obacId, v.obacNombre]);
   abrirHoja(`${cab(d ? 'Editar llamado' : 'Agregar llamado')}<form data-f="desp-a" data-v="${d?.id || ''}"><div class="dos"><label>Noche de guardia<input name="fecha" type="date" value="${v.fecha}" required></label><label>Hora<input name="hora" type="time" value="${v.hora}" required></label>
     <label>Unidad<select name="unidad">${[...new Set([...c.unidades, v.unidad])].map((u) => op(u, u, v.unidad)).join('')}</select></label><label>Clave<select name="clave" required><option value="">Elegir</option>${[...new Set([...c.clavesDespacho, v.clave].filter(Boolean))].map((k) => op(k, k, v.clave)).join('')}</select></label></div>
-    <label>Dirección<input name="direccion" maxlength="200" value="${esc(v.direccion)}" required></label><div class="dos"><label>OBAC<select name="obacId" required><option value="">Elegir</option>${l.map(([i, t]) => op(i, t, v.obacId)).join('')}</select></label><label>Bomberos que salieron<input name="cantidad" type="number" inputmode="numeric" min="1" max="50" value="${v.cantidad}" required></label></div>
-    <label class="op"><input type="checkbox" name="enviado" ${v.estado === 'Enviado' ? 'checked' : ''}>Enviado, visible para todos</label><p class="ayuda">Una llamada de madrugada pertenece a la noche en que empezó la guardia.</p><p class="error" role="alert"></p><button class="p">Guardar</button></form>`);
+    <label>Dirección<input name="direccion" maxlength="200" value="${esc(v.direccion)}" required></label><div class="dos"><label>OBAC<select name="obacId" required><option value="">Elegir</option>${l.map(([i, t]) => op(i, t, v.obacId)).join('')}</select></label><label>Cantidad de dotación (sin OBAC)<input name="cantidad" type="number" inputmode="numeric" min="1" max="50" value="${v.cantidad}" required></label></div>
+    <p class="ayuda">Una llamada de madrugada pertenece a la noche en que empezó la guardia.</p><p class="error" role="alert"></p><button class="p">Guardar</button></form>`);
 }
 
 // ---- Estadísticas ----
@@ -670,7 +668,7 @@ const FORM_A = {
   async 'desp-a'(d, id) {
     const previo = id ? despA(id) : null, b = buscarB(d.get('obacId')), n = { fecha: d.get('fecha'), hora: d.get('hora'), unidad: d.get('unidad'), clave: d.get('clave'), direccion: d.get('direccion').trim(), obacId: d.get('obacId'), obacNombre: b?.nombre || previo?.obacNombre || '', cantidad: Number(d.get('cantidad')) };
     const c = previo ? { ...S.cfg, unidades: [...S.cfg.unidades, previo.unidad], clavesDespacho: [...S.cfg.clavesDespacho, previo.clave] } : S.cfg, mal = R.validarDespacho(n, c); if (mal) throw new D.Aviso(mal);
-    await D.guardarDespachoAdmin(n, previo, !!d.get('enviado')); cerrarHoja(); avisar('Llamado guardado.');
+    await D.guardarDespachoAdmin(n, previo, true); cerrarHoja(); avisar('Llamado guardado.');
   }
 };
 const ACC_A = {
@@ -706,7 +704,7 @@ const FORM = {
   },
   async config(d) {
     const n = (k) => (d.get(k) === '' ? NaN : Number(d.get(k)));
-    const c = { ...Object.fromEntries(['camasHombres', 'camasMujeres', 'maxIniciales', 'umbralGuardian', 'grupoAlto', 'grupoBajo', 'plazoBorradorH', 'inactividadMin'].map((k) => [k, n(k)])),
+    const c = { ...Object.fromEntries(['camasHombres', 'camasMujeres', 'maxIniciales', 'umbralGuardian', 'grupoAlto', 'grupoBajo', 'inactividadMin'].map((k) => [k, n(k)])), plazoBorradorH: S.cfg.plazoBorradorH,
       ...Object.fromEntries(['ventanaInicio', 'ventanaFin', 'limiteReemplazo'].map((k) => [k, d.get(k)])), introInforme: d.get('introInforme').trim(), unidades: partir(d.get('unidades').toUpperCase()), clavesDespacho: partir(d.get('clavesDespacho')), extensiones: exts };
     const mal = R.validarConfig(c); if (mal) throw new D.Aviso(mal);
     const fuera = S.bomberos.filter((b) => b.unidades.some((u) => !c.unidades.includes(u)));

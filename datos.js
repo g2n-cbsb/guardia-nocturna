@@ -116,10 +116,12 @@ export async function aceptarSolicitud(s0, b, cfg) {
   return vale;
 }
 
-export function guardarDespacho(d, previo, b) {
-  const id = previo?.id || N.nuevoId();
-  return N.grabar([set('despachos/' + id, { ...d, estado: 'Borrador', creadoPor: b.id, creadoEn: previo?.creadoEn || N.HORA, enviadoEn: null }),
-    anotar(previo ? 'despacho_editado' : 'despacho_creado', `${d.hora} ${d.clave} ${d.unidad}`, d.fecha)]);
+// Se crea y se envía en el mismo paso. Son dos escrituras porque las reglas exigen crear como Borrador y luego enviar;
+// si se corta entre ambas, queda "Sin enviar" y se puede reintentar (el id es el mismo, así que no se duplica).
+export const idNuevo = () => N.nuevoId();
+export async function registrarDespacho(id, d, b, previo) {
+  await N.grabar([set('despachos/' + id, { ...d, estado: 'Borrador', creadoPor: b.id, creadoEn: previo?.creadoEn || N.HORA, enviadoEn: null })]);
+  await enviarDespacho(await N.leer('despachos/' + id));
 }
 export const enviarDespacho = (d) => N.grabar([set('despachos/' + d.id, { ...sinId(d), estado: 'Enviado', enviadoEn: N.HORA }), anotar('despacho_enviado', `${d.hora} ${d.clave} ${d.unidad}`, d.fecha)]);
 export const eliminarDespacho = (d) => N.grabar([del('despachos/' + d.id), anotar('despacho_eliminado', `${d.hora} ${d.clave} ${d.unidad}`, d.fecha)]);

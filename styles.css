@@ -113,3 +113,8 @@ em.no { font:500 .62rem/1.4 Inter,sans-serif; color:#6B7891; padding:3px 0 } .se
 .pieza { display:grid; gap:8px } .pieza .enlace { justify-self:start } .camas { display:grid; grid-template-columns:repeat(auto-fill,minmax(76px,1fr)); gap:8px } .cama { min-height:112px; padding:9px 4px 8px; border-radius:14px; display:flex; flex-direction:column; align-items:center; gap:4px; font-weight:500; text-align:center; min-width:0 } .cama .av.gr { width:46px; height:46px } .cama b { font-size:.78rem; line-height:1.2; overflow-wrap:anywhere } .cama .et { font-size:.68rem; padding:1px 6px } .cama small { font-size:.7rem; color:var(--suave) } .cama.jefe { border:2px solid var(--marino); background:#F3F6FB }
 .cama.libre { border:1.5px dashed #A9B6CE; background:#F8FAFD; color:var(--suave); font-size:.78rem; justify-content:center } .cama.libre span { width:34px; height:34px; border-radius:50%; background:#E8ECFD; color:var(--azul); display:grid; place-items:center; font:600 1.35rem/1 var(--titulo) } .cama.libre:hover { border-color:var(--azul); color:var(--azul) }
 .cambios summary { min-height:44px; display:flex; align-items:center; font-weight:600; color:var(--azul); cursor:pointer }
+/* Guardia más simple */
+#hoja .estado { padding:2px 9px 2px 6px; border-radius:8px; font-size:.76rem; gap:5px; margin-top:-12px } #hoja .estado svg { width:14px; height:14px } #hoja .estado b { font-size:.78rem }
+.mando { display:grid; gap:7px } .mando .sirena { justify-self:start; min-height:40px; padding:0 9px 0 11px; font-size:.86rem }
+.persona .in,.item .in { font-size:.62rem; min-width:19px; height:18px; padding:0 4px; border-radius:5px } .persona .ins,.item .ins { gap:3px }
+.dos { align-items:end }
