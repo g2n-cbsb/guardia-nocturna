@@ -164,7 +164,7 @@ function panel() {
 // ---------- Bomberos ----------
 function pantallaBomberos() {
   const o = (v, n) => `<option value="${v}" ${S.ver === v ? 'selected' : ''}>${n}</option>`;
-  return `<div class="fila entre"><h1>Bomberos</h1><div class="fila"><button class="mini" data-a="importar">Importar Excel</button><button class="mini p" data-a="nuevo">Agregar</button></div></div>
+  return `<div class="fila entre"><h1>Bomberos</h1><div class="fila"><button class="mini" data-a="importar">Importar Excel</button><button class="mini" data-a="claves">Cargar claves</button><button class="mini p" data-a="nuevo">Agregar</button></div></div>
     <div class="fila"><input class="crece" id="buscar" type="search" placeholder="Buscar por nombre o registro" aria-label="Buscar" value="${esc(S.buscar)}">
     <select id="ver" aria-label="Mostrar" style="width:auto">${o('habilitados', 'Habilitados')}${o('sinclave', 'Sin clave')}${o('baja', 'Dados de baja')}${o('todos', 'Todos')}</select></div><div id="lista"></div>`;
 }
@@ -250,6 +250,49 @@ async function leerExcel(archivo) {
   $('#previa').innerHTML = `<div style="display:grid;gap:12px">${li('Con errores, no se importan', a.errores.map((e) => `<b>Fila ${e.n} · ${esc(e.nombre)}</b><br><span class="suave">${esc(e.error)}</span>`))}
     ${li('Nuevos', a.nuevos.map((f) => `<span class="mono">${f.registro}</span> ${esc(f.nombre)}`))}${li('Con cambios', a.cambios.map((c) => `<b>${esc(c.antes)}</b><br><span class="suave">Cambia: ${c.dif.join(', ')}</span>`))}
     <p class="suave">${a.iguales} sin cambios.</p>${a.nuevos.length + a.cambios.length ? '<button class="p" data-a="aplicar">Aplicar cambios</button>' : ''}</div>`;
+}
+
+// ---------- Cargar claves ----------
+// El archivo se lee en este equipo y las claves solo viajan a Firebase Authentication. Se olvidan al terminar.
+let filasClaves = null, porCrear = [], creando = false;
+function hojaClaves() {
+  if (creando) return avisar('Ya se están creando claves');
+  filasClaves = null; porCrear = [];
+  abrirHoja(`${cab('<span aria-hidden="true">🔑</span> Cargar claves')}<p>Usa un Excel con las columnas <b>Registro</b> (o Nombre) y <b>Clave</b>. Cada clave debe ser distinta y tener al menos 6 caracteres. Da lo mismo mayúsculas o minúsculas.</p>
+    <div><button data-a="plantilla-c">Descargar planilla</button></div><label>Archivo .xlsx<input id="excel-c" type="file" accept=".xlsx"></label><label class="op"><input id="cambiar-c" type="checkbox">Cambiar también a quienes ya tienen clave</label><p class="error" role="alert"></p><div id="previa-c"></div>`);
+}
+async function plantillaClaves() {
+  const X = await cargarExcel(), w = new X.Workbook(), h = w.addWorksheet('CLAVES', { views: [{ state: 'frozen', ySplit: 1 }] });
+  h.addRow(['Registro', 'Nombre', 'Clave']); [11, 38, 22].forEach((a, i) => { h.getColumn(i + 1).width = a; }); h.getColumn(3).numFmt = '@';
+  h.getRow(1).eachCell((c) => { c.font = { bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF002060' } }; });
+  S.bomberos.filter((b) => b.habilitado && !tieneClave(b)).sort((a, b) => a.registro - b.registro).forEach((b) => h.addRow([b.registro, b.nombre, '']));
+  descargar(await w.xlsx.writeBuffer(), 'Claves Guardia Nocturna.xlsx');
+}
+async function leerClaves(archivo) {
+  const X = await cargarExcel(), w = new X.Workbook();
+  try { await w.xlsx.load(await archivo.arrayBuffer()); } catch { throw new D.Aviso('No se pudo leer el archivo. Guárdalo como .xlsx e inténtalo de nuevo.'); }
+  const h = w.getWorksheet('CLAVES') || w.worksheets[0]; filasClaves = [];
+  h.eachRow((x, n) => { const c = []; for (let i = 1; i <= Math.min(h.columnCount, 30); i++) c.push(x.getCell(i).text); filasClaves.push({ n, c }); });
+  previaClaves();
+}
+function previaClaves() {
+  if (!filasClaves) return; const a = R.analizarClaves(filasClaves, S.bomberos, tieneClave, $('#cambiar-c').checked); if (a.falta) throw new D.Aviso(a.falta); porCrear = a.listas;
+  $('#previa-c').innerHTML = `<div class="grupo">${a.errores.length ? `<h3>Con errores, no se cargan (${a.errores.length})</h3><ul class="lista" style="max-height:220px;overflow:auto">${a.errores.map((e) => `<li style="padding:10px 14px"><b>Fila ${e.n} · ${esc(e.nombre)}</b><br><span class="suave">${esc(e.error)}</span></li>`).join('')}</ul>` : ''}
+    <p><b>${plural(porCrear.length, 'clave')}</b> ${porCrear.length === 1 ? 'lista' : 'listas'} para cargar.${a.omitidas ? ` ${a.omitidas} ya tienen clave y no se tocan.` : ''}</p>${porCrear.length ? `<button class="p" data-a="crear-c">Cargar ${plural(porCrear.length, 'clave')}</button>` : ''}</div>`;
+}
+async function crearClaves() {
+  const l = porCrear, fallas = [], ver = (h) => { const e = $('#previa-c'); if (e) e.innerHTML = h; }; let ok = 0, corte = ''; porCrear = []; filasClaves = null; creando = true;
+  try {
+    for (const [i, { b, clave }] of l.entries()) {
+      ver(`<p role="status"><b>Cargando ${i + 1} de ${l.length}</b><br><span class="suave">No cierres la aplicación.</span></p><progress max="${l.length}" value="${i}"></progress>`); marcar(true);
+      try { await D.asignarClave(b, clave, S.cuentas); ok++; } catch (e) {
+        if (e instanceof D.Aviso) { fallas.push([b.nombre, e.message]); continue; }
+        corte = e?.code === 'auth/too-many-requests' ? 'Firebase pidió una pausa por muchas cuentas seguidas. Espera una hora y vuelve a cargar el mismo archivo: seguirá con las que faltan.' : errTexto(e) + ' Vuelve a cargar el mismo archivo para seguir con las que faltan.'; break;
+      }
+    }
+  } finally { creando = false; const x = $('#excel-c'); if (x) x.value = ''; }
+  ver(`<div class="grupo"><p><b>${plural(ok, 'clave')} de ${l.length}</b> ${ok === 1 ? 'cargada' : 'cargadas'}.</p>${corte ? `<p class="ojo">${esc(corte)}</p>` : ''}${fallas.length ? `<ul class="lista">${fallas.map(([n, t]) => `<li style="padding:10px 14px"><b>${esc(n)}</b><br><span class="suave">${esc(t)}</span></li>`).join('')}</ul>` : ''}</div>`);
+  avisar(`${plural(ok, 'clave')} de ${l.length}`);
 }
 
 // ---------- Configuración ----------
@@ -724,7 +767,7 @@ const ACC = {
   async verificado() { const u = await N.revisarVerificacion(); if (!u.verificado) throw new D.Aviso('Aún no aparece confirmado. Abre el enlace del correo.'); alUsuario(u); },
   async reenviar() { await N.reenviarVerificacion(); avisar('Correo enviado. Revisa también Spam.'); },
   aceptar: () => D.aceptarInvitacion(S.user, S.invitacion),
-  nuevo: () => S.bomberos && hojaEditar(), importar: () => S.bomberos && hojaImportar(), plantilla, ficha: (v) => hojaFicha(buscarB(v)), editar: (v) => hojaEditar(buscarB(v)), clave: (v) => hojaClave(buscarB(v)),
+  nuevo: () => S.bomberos && hojaEditar(), importar: () => S.bomberos && hojaImportar(), claves: () => S.bomberos && hojaClaves(), 'plantilla-c': plantillaClaves, 'crear-c': crearClaves, plantilla, ficha: (v) => hojaFicha(buscarB(v)), editar: (v) => hojaEditar(buscarB(v)), clave: (v) => hojaClave(buscarB(v)),
   otra: () => { $('[name=clave]', $hoja).value = R.generarClave(); },
   async copiar(v) { try { await navigator.clipboard.writeText(v); avisar('Clave copiada.'); } catch { throw new D.Aviso('No se pudo copiar. Mantén presionada la clave para seleccionarla.'); } },
   async estado(v) { const b = buscarB(v); if (b.habilitado) return hojaConfirmar('Dar de baja', `${esc(b.nombre)} no podrá ingresar ni ser elegido como reemplazo. Su historial se conserva y puedes reactivarlo.`, 'baja', v, 'Dar de baja'); await D.cambiarEstado(b, true); cerrarHoja(); avisar('Bombero reactivado.'); },
@@ -742,6 +785,7 @@ const ACC = {
 function mostrarError(e, zona) { if (!(e instanceof D.Aviso) && !ERRORES[e?.code]) console.error(e); const p = zona && $('.error[role=alert]:last-of-type', zona); if (p) p.textContent = errTexto(e); else avisar(errTexto(e)); }
 addEventListener('click', async (ev) => {
   if (ev.target === $hoja) return cerrarHoja();
+  if (['excel', 'excel-c'].includes(ev.target.id)) ev.target.value = ''; // permite volver a elegir el mismo archivo
   if (ev.target.id === 'dia-r') { try { ev.target.showPicker(); } catch { /* el navegador lo abre solo */ } }
   const b = ev.target.closest('[data-a]'); if (!b || b.disabled) return;
   b.disabled = true;
@@ -761,6 +805,7 @@ addEventListener('change', async (ev) => {
   if (t.id === 'dia-r' && t.value) irDia(t.value);
   if (t.id === 'ver') { S.ver = t.value; pintarLista(); }
   if (t.id === 'excel' && t.files[0]) { $('#previa').innerHTML = ''; $('.error', $hoja).textContent = ''; try { await leerExcel(t.files[0]); } catch (e) { mostrarError(e, $hoja); } }
+  if ((t.id === 'excel-c' && t.files[0]) || t.id === 'cambiar-c') { $('#previa-c').innerHTML = ''; $('.error', $hoja).textContent = ''; try { if (t.id === 'excel-c') await leerClaves(t.files[0]); else previaClaves(); } catch (e) { mostrarError(e, $hoja); } }
   if (t.dataset.fotode && t.files[0]) { const id = t.dataset.fotode; t.disabled = true; try { await D.guardarFoto(buscarB(id), await retrato(t.files[0])); hojaFicha(buscarB(id)); avisar('Foto guardada.'); } catch (e) { t.disabled = false; mostrarError(e, $hoja); } }
   if (t.dataset.img && t.files[0]) { try { imagenes[t.dataset.img] = await reducir(t.files[0]); $('#v-' + t.dataset.img).innerHTML = vista(t.dataset.img); } catch (e) { mostrarError(e, t.form); } }
 });

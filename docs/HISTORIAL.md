@@ -90,6 +90,7 @@ Reemplaza a asistenciag2n.netlify.app: reservas de cama, dotación, conductores,
 | 2026-12-23 | Selector de hora de retiro, solicitud de reemplazo por fechas, panel compacto con fotos, tablero de camas y vista previa de mensajes. |
 | 2026-12-23 | Hora de retiro según el horario de cada noche. |
 | 2026-12-23 | Ver guardia solo muestra fecha, estado propio y dotación; Despachos pasa bajo Bombero a cargo; los llamados se envían al guardar, sin borrador. |
+| 2026-12-23 | Cargar claves desde Excel (Bomberos → Cargar claves). El archivo no sale del equipo y no se guarda. |
 
 ## 7. Pendientes
 - Probar la fase 2 en el proyecto real con bomberos inventados.

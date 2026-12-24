@@ -103,6 +103,31 @@ export function analizarNomina(filas, lista, cfg) {
   return r;
 }
 
+// Claves desde Excel. Busca las columnas por su título (Registro o Nombre, y Clave), en cualquier orden. No graba nada.
+export function analizarClaves(filas, lista, conClave, cambiar) {
+  const r = { listas: [], omitidas: 0, errores: [] }, t = (x) => normal(x).replace(/[^a-z]/g, '');
+  const ic = filas.findIndex((f) => f.c.some((x) => ['clave', 'claves', 'codigo', 'contrasena', 'clavepersonal'].includes(t(x)))); if (ic < 0) return { ...r, falta: 'No encontré una columna llamada "Clave".' };
+  const col = (...n) => filas[ic].c.findIndex((x) => n.includes(t(x))), cC = col('clave', 'claves', 'codigo', 'contrasena', 'clavepersonal'), cR = col('registro', 'numeroderegistro', 'nregistro', 'nderegistro'), cN = col('nombre', 'nombres', 'nombrecompleto', 'bombero');
+  if (cR < 0 && cN < 0) return { ...r, falta: 'Falta una columna "Registro" o "Nombre" para saber de quién es cada clave.' };
+  const claves = new Map(), personas = new Set(), plano = (x) => normal(x).replace(/\s+/g, ' ');
+  for (const { n, c } of filas.slice(ic + 1)) {
+    const reg = cR < 0 ? '' : String(c[cR] ?? '').trim(), nom = cN < 0 ? '' : String(c[cN] ?? '').trim(), clave = normalClave(c[cC]);
+    if (!reg && !nom) continue; if (!clave) continue;
+    const b = reg ? lista.find((x) => String(x.registro) === reg) : lista.find((x) => plano(x.nombre) === plano(nom)), mal = (error) => r.errores.push({ n, nombre: b?.nombre || nom || `Registro ${reg}`, error });
+    if (!b) { mal('No está en la nómina.'); continue; }
+    if (reg && nom && plano(nom) !== plano(b.nombre)) { mal(`El registro ${reg} es de ${b.nombre}, pero la fila dice ${nom}.`); continue; }
+    if (!b.habilitado) { mal('Está dado de baja.'); continue; }
+    if (personas.has(b.id)) { mal('Aparece más de una vez.'); continue; }
+    personas.add(b.id);
+    if (conClave(b) && !cambiar) { r.omitidas++; continue; }
+    if (clave.length < 6 || clave.length > 40) { mal('La clave debe tener entre 6 y 40 caracteres.'); continue; }
+    if (/\s/.test(clave)) { mal('La clave no puede llevar espacios.'); continue; }
+    if (claves.has(clave)) { mal(`Tiene la misma clave que la fila ${claves.get(clave)}.`); continue; }
+    claves.set(clave, n); r.listas.push({ b, clave });
+  }
+  return r;
+}
+
 export function validarConfig(c) {
   const ent = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
   const hora = /^([01]\d|2[0-3]):[0-5]\d$/;
