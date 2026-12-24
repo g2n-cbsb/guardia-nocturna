@@ -37,7 +37,9 @@ Reemplaza a asistenciag2n.netlify.app: reservas de cama, dotación, conductores,
 - Cuenta mensual: "hechas" son las noches ya pasadas; "por anotar" es la obligación menos todas las anotadas del mes.
 - El aviso rojo "Riesgo alto" se eliminó a pedido del usuario; el avance del mes muestra hechas, reservadas y por reservar.
 - Al cumplir la obligación o llegar a Guardián aparece un festejo con emojis, una vez por mes y por teléfono, de 5,5 segundos. Se quitaron las franjas fijas.
-- El listado de la noche y el de reemplazos van por antigüedad (número de registro). Quién queda a cargo se decide aparte, por mando.
+- El listado de la noche muestra primero a quien está a cargo y luego por antigüedad (número de registro). Quién queda a cargo se decide por mando.
+- Retiro anticipado: entre 00:00 y 09:00 (`LEVANTE` en `reglas.js`), solo lo controla la app. En pantalla dice "Se retira a las…"; en los datos sigue siendo `tipo: Parcial`.
+- Guardián Permanente: el mensaje informa el beneficio de cuota de guardián (`CUOTA_GUARDIAN` en `app.js`).
 - Fotos: `fotos/{bomberoId}`, 320 px; las sube solo el Administrador desde la ficha y las ve cualquiera con acceso. `bomberos.foto` guarda la versión. No van en el respaldo.
 - Diseño: barra azul marino con línea roja, calendario con el formato de la app anterior, y nombre corto ("Bastian GALAZ R.") en la barra y en Bombero a cargo.
 - Cada conductor confirma una sola unidad. Al confirmar no queda a cargo.
@@ -48,7 +50,9 @@ Reemplaza a asistenciag2n.netlify.app: reservas de cama, dotación, conductores,
 **Panel Administrador (fase 3)**
 - Puede editar cualquier fecha. Al anotar, los topes son solo aviso; el duplicado sí se rechaza. Quitar exige motivo.
 - Externo: vive solo dentro de su noche (`gente[ext_…].ext`), respeta camas, puede conducir, nunca queda a cargo ni cuenta en asistencia.
-- Bombero a cargo: automático o fijado a mano. A mano solo se ofrecen Operativos sin unidad.
+- Bombero a cargo: siempre automático (se quitó la opción manual; `aCargoManual` queda en los datos sin uso). Si quien está a cargo toma una unidad, pasa al siguiente.
+- Editar noche es un tablero de camas por dormitorio: cama libre anota, persona cambia o quita. El Cuartelero se marca solo en su pestaña.
+- Se quitó el cuadro de respaldo de Resumen. La función sigue en `datos.js` (`respaldo`).
 - Un despacho creado por el Administrador queda enviado, salvo que desmarque la casilla. Los borradores vencidos se avisan en Resumen.
 - No se puede eliminar de la nómina a quien está anotado desde hoy en adelante (en el mes cargado).
 - El respaldo JSON incluye todo menos cuentas, firma y timbre.
@@ -82,6 +86,7 @@ Reemplaza a asistenciag2n.netlify.app: reservas de cama, dotación, conductores,
 | 2026-12-23 | Fase 3: panel del Administrador. |
 | 2026-12-23 | Fotos, festejo, nueva ficha de la noche y cuadro "¿No podrás asistir?". **Reglas nuevas** (fotos). |
 | 2026-12-23 | Vista Bombero más compacta: sin línea roja ni camas en el calendario; despachos dentro de la ficha de la noche; reemplazos solo bajo el calendario; "Conductor" solo a quien puso una unidad en servicio. |
+| 2026-12-23 | Selector de hora de retiro, solicitud de reemplazo por fechas, panel compacto con fotos, tablero de camas y vista previa de mensajes. |
 
 ## 7. Pendientes
 - Probar la fase 2 en el proyecto real con bomberos inventados.

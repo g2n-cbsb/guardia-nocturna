@@ -79,11 +79,11 @@ const noche = async (leer, fecha) => { const n = await leer('noches/' + fecha); 
 const exigir = (mal) => { if (mal) throw new Aviso(mal); };
 
 export function reservar(b, fecha, tipo, hora, cfg) {
-  if (tipo === 'Parcial' && !/^\d\d:\d\d$/.test(hora)) throw new Aviso('Indica la hora de retiro.');
+  if (tipo === 'Parcial' && !R.retiroValido(hora)) throw new Aviso('Elige a qué hora te retiras.');
   return N.transaccion(async (leer) => {
     const n = await noche(leer, fecha);
     exigir(R.noPuedeReservar(n, b, cfg, R.ahora().fecha));
-    return [set('noches/' + fecha, R.conReserva(n, b, tipo, hora)), anotar('reserva_creada', tipo === 'Parcial' ? `Parcial, retiro ${hora}` : 'Completa', fecha)];
+    return [set('noches/' + fecha, R.conReserva(n, b, tipo, hora)), anotar('reserva_creada', tipo === 'Parcial' ? `Se retira a las ${hora}` : '', fecha)];
   });
 }
 export const confirmarUnidad = (b, fecha, u) => N.transaccion(async (leer) => {

@@ -19,19 +19,22 @@ const ERRORES = {
 };
 const errTexto = (e) => (e instanceof D.Aviso ? e.message : ERRORES[e?.code]) || 'No se pudo completar. Inténtalo de nuevo.';
 let tAviso;
-function avisar(t) { $('#aviso').textContent = t; clearTimeout(tAviso); tAviso = setTimeout(() => { $('#aviso').textContent = ''; }, 4000); }
+function avisar(t) { $('#aviso').textContent = t.replace(/\.$/, ''); clearTimeout(tAviso); tAviso = setTimeout(() => { $('#aviso').textContent = ''; }, 4000); }
 const ins = (e) => R.insignias(e).map((i) => `<span class="in" style="background:${i.color}" title="${i.nombre}">${i.sigla}</span>`).join('');
 // Foto del bombero, o sus iniciales. Se descarga solo cuando aparece en pantalla y queda en la memoria.
 const fotos = {};
 const iniciales = (n) => String(n || '').trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase();
 function avatar(b, clase = '') {
-  const k = b?.foto ? `${b.id}|${b.foto}` : '', lista = k && typeof fotos[k] === 'string' && fotos[k];
-  if (k && !(k in fotos)) {
-    fotos[k] = null;
-    D.leerFoto(b.id).then((img) => { fotos[k] = img; if (img) document.querySelectorAll(`[data-foto="${CSS.escape(k)}"]`).forEach((e) => { e.innerHTML = `<img src="${esc(img)}" alt="">`; }); }).catch(() => { delete fotos[k]; });
-  }
-  return `<span class="av ${clase}" data-foto="${esc(k)}" aria-hidden="true">${lista ? `<img src="${esc(lista)}" alt="">` : esc(iniciales(b?.nombre)) || '?'}</span>`;
+  const k = b?.foto ? `${b.id}|${b.foto}` : '', img = fotos[k];
+  return `<span class="av ${clase}" data-foto="${esc(k)}" ${img ? 'data-lista' : ''} aria-hidden="true">${img ? `<img src="${esc(img)}" alt="">` : esc(iniciales(b?.nombre)) || '?'}</span>`;
 }
+function pedirFoto(k) {
+  const poner = (img) => { if (img) document.querySelectorAll(`[data-foto="${CSS.escape(k)}"]`).forEach((e) => { e.innerHTML = `<img src="${esc(img)}" alt="">`; }); };
+  if (k in fotos) return poner(fotos[k]);
+  fotos[k] = null; D.leerFoto(k.split('|')[0]).then((img) => { fotos[k] = img; poner(img); }).catch(() => { delete fotos[k]; });
+}
+const verFotos = new IntersectionObserver((l) => l.forEach((x) => { if (x.isIntersecting) { verFotos.unobserve(x.target); pedirFoto(x.target.dataset.foto); } }), { rootMargin: '150px' });
+new MutationObserver(() => document.querySelectorAll('[data-foto]:not([data-foto=""]):not([data-lista])').forEach((e) => { e.dataset.lista = ''; verFotos.observe(e); })).observe(document.body, { childList: true, subtree: true });
 const esAdmin = () => S.cuenta?.rol === 'admin';
 
 // ---------- Sesión ----------
@@ -103,7 +106,7 @@ setInterval(revisarInactividad, 5000); document.addEventListener('visibilitychan
 // ---------- Pantallas ----------
 const cinta = () => (N.DEMO ? '<div class="demo">DEMOSTRACIÓN · nombres inventados, nada se guarda</div>' : '');
 const portada = (t, s) => `<div class="portada"><img src="assets/escudo.png" alt="Escudo de la Segunda Compañía de Bomberos de San Bernardo"><h1>${t}</h1><p class="suave">${s}</p></div>`;
-const barra = (nombre, sub, clase = '') => `<header class="${clase}"><div class="barra"><img src="assets/escudo.png" alt=""><div><b>${esc(nombre)}</b><span class="suave">${esc(sub)}</span></div><button class="mini" data-a="salir">Salir</button></div>`;
+const barra = (nombre, sub) => `<header><div class="barra"><img src="assets/escudo.png" alt=""><div><b>${esc(nombre)}</b><span class="suave">${esc(sub)}</span></div><button class="mini" data-a="salir">Salir</button></div>`;
 
 function pintar() {
   $app.innerHTML = cinta() + pantalla();
@@ -174,7 +177,7 @@ function pintarLista() {
     && (!q || R.normal(b.nombre).includes(q) || String(b.registro).startsWith(q))));
   if (!l.length) { el.innerHTML = `<div class="bloque"><p>${S.bomberos.length ? 'Nadie coincide con esa búsqueda.' : 'La nómina está vacía. Agrega un bombero o importa la lista desde Excel.'}</p></div>`; return; }
   el.innerHTML = `<p class="suave" style="margin-bottom:8px">${l.length} ${l.length === 1 ? 'bombero' : 'bomberos'}</p><ul class="lista">` + l.map((b) => `<li><button class="item ${b.habilitado ? '' : 'baja'}" data-a="ficha" data-v="${b.id}">
-    <span class="mono">${b.registro}</span><span><b>${esc(b.nombre)}</b><small>${[b.cargo, b.tipo, b.calidad === 'Operativo' ? '' : b.calidad, b.conductor ? 'Conduce ' + b.unidades.join(' y ') : ''].filter(Boolean).map(esc).join(' · ')}</small>
+    ${avatar(b)}<span><b>${esc(b.nombre)}</b><small>${['N° ' + b.registro, b.cargo, b.tipo, b.calidad === 'Operativo' ? '' : b.calidad, b.conductor ? 'Conduce ' + b.unidades.join(' y ') : ''].filter(Boolean).map(esc).join(' · ')}</small>
     ${b.habilitado && !tieneClave(b) ? '<span class="et r">Sin clave</span>' : ''}</span><span class="ins">${ins(b.especialidades)}</span></button></li>`).join('') + '</ul>';
 }
 function abrirHoja(html, viva = null) { S.hoja = viva; $hoja.innerHTML = `<div>${html}</div>`; if (!$hoja.open) $hoja.showModal(); $hoja.scrollTop = 0; }
@@ -340,24 +343,29 @@ function resumenMes() {
   return { ...t, o, faltan, guardian: t.hechas >= S.cfg.umbralGuardian, cumplio: o > 0 && t.hechas >= o, mes };
 }
 // Festejo al cumplir: una vez por mes, dura 5,5 segundos y no tapa los botones.
+const CUOTA_GUARDIAN = '$2.000';
 const FESTEJO = {
-  cumplio: [['🧑‍🚒', '¡Misión cumplida!', 'Terminaste tus guardias del mes. La cama ya te extraña.'], ['🚒', '¡Guardias al día!', 'Cumpliste el mes. El Q2 te manda saludos.'], ['💪', '¡Lo lograste!', 'Mes cumplido. Hasta los ronquidos fueron de servicio.'], ['🔥', '¡Estás que ardes!', 'Guardias del mes completas. Tranquilo, no hay que apagarte.']],
-  guardian: [['🏅', '¡Guardián Permanente!', 'Con tantas guardias, ya puedes pedir la llave del cuartel.'], ['🦸', '¡Nivel leyenda!', 'Llegaste a Guardián Permanente. Tu almohada ya tiene número de registro.']]
+  cumplio: (o) => [['🧑‍🚒', '¡Misión cumplida!', `Completaste tus ${o} guardias del mes. La cama ya te extraña.`], ['🚒', '¡Guardias al día!', `${o} de ${o}. El Q2 te manda saludos.`], ['💪', '¡Lo lograste!', `Tus ${o} guardias del mes están listas. Hasta los ronquidos fueron de servicio.`], ['🔥', '¡Estás que ardes!', `${o} guardias cumplidas. Tranquilo, no hay que apagarte.`]],
+  guardian: () => { const d = S.cfg.umbralGuardian; return [['🏅', '¡Eres Guardián Permanente!', `Cumpliste los ${d} días requeridos. Ya puedes pedir la llave del cuartel.`], ['🦸', '¡Nivel leyenda!', `${d} días de guardia: eres Guardián Permanente. Tu almohada ya tiene número de registro.`]]; }
 };
+// Muestra el mensaje 5,5 segundos (5,9 el de Guardián, que trae el beneficio). No tapa los botones.
+function festejar(k, o, i = Math.random()) {
+  $('#festejo')?.remove();
+  const l = FESTEJO[k](o), [emo, titulo, texto] = l[Math.floor(i < 1 ? i * l.length : i % l.length)], d = document.createElement('div'), guardian = k === 'guardian', lluvia = guardian ? ['🏅', '💰', '⭐', '🎉', '🏆', '🚒'] : ['🎉', '🚒', '⭐', '🔥', '🎊', '🧯'];
+  d.id = 'festejo'; d.className = k; d.setAttribute('role', 'status');
+  d.innerHTML = `${Array.from({ length: 18 }, (_, n) => `<i aria-hidden="true" style="left:${(n * 53) % 97}%;animation-delay:${(n % 6) * 0.28}s;font-size:${20 + (n % 4) * 6}px">${lluvia[n % lluvia.length]}</i>`).join('')}<div><span aria-hidden="true">${emo}</span><h2>${titulo}</h2><p>${texto}</p>${guardian ? `<p class="premio"><small>Beneficio: pago de cuota de guardián</small><b>${CUOTA_GUARDIAN}</b></p>` : ''}</div>`;
+  document.body.append(d); setTimeout(() => d.remove(), guardian ? 5900 : 5500);
+}
 function felicitar() {
   if (!S.ficha || !S.listo || $hoja.open || $('#festejo')) return;
   const t = resumenMes(), k = t.guardian ? 'guardian' : t.cumplio ? 'cumplio' : ''; if (!k) return;
   const clave = `g2n-${k}-${S.cuenta.bomberoId}-${t.mes}`;
   try { if (localStorage.getItem(clave)) return; localStorage.setItem(clave, '1'); } catch { return; }
-  const [emo, titulo, texto] = FESTEJO[k][Math.floor(Math.random() * FESTEJO[k].length)], d = document.createElement('div');
-  d.id = 'festejo'; d.setAttribute('role', 'status');
-  const lluvia = ['🎉', '🚒', '⭐', '🔥', '🎊', '🧯'];
-  d.innerHTML = `${Array.from({ length: 18 }, (_, i) => `<i aria-hidden="true" style="left:${(i * 53) % 97}%;animation-delay:${(i % 6) * 0.28}s;font-size:${20 + (i % 4) * 6}px">${lluvia[i % lluvia.length]}</i>`).join('')}<div><span aria-hidden="true">${emo}</span><h2>${titulo}</h2><p>${texto}</p></div>`;
-  document.body.append(d); setTimeout(() => d.remove(), 5500);
+  festejar(k, t.o);
 }
 
 function inicioBombero() {
-  const nombre = barra(R.nombreCorto(S.ficha.nombre), [S.ficha.cargo, S.ficha.tipo].filter(Boolean).join(' · '), 'lisa') + '</header>';
+  const nombre = barra(R.nombreCorto(S.ficha.nombre), [S.ficha.cargo, S.ficha.tipo].filter(Boolean).join(' · ')) + '</header>';
   if (!S.bomberos || !S.listo) return `${nombre}<main><p class="suave">Cargando…</p></main>`;
   const a = R.ahora(), t = resumenMes(), hoy = R.dotacion(nocheDe(a.fecha), S.bomberos);
   return `${nombre}<main class="guardia">
@@ -367,10 +375,26 @@ function inicioBombero() {
     ${calendario(a.fecha)}
     ${noPodre(a.fecha)}</main>`;
 }
-// Bajo el calendario: las próximas noches reservadas, para pedir reemplazo sin buscarlas.
+// Bajo el calendario: un botón por cada noche reservada. Al tocarlo se pide el reemplazo.
 function noPodre(hoy) {
   const l = Object.values(S.noches).filter((n) => n.fecha >= hoy && n.gente[S.cuenta.bomberoId]).sort((a, b) => a.fecha.localeCompare(b.fecha)); if (!l.length) return '';
-  return `<section class="bloque"><h2><span aria-hidden="true">🔁</span> ¿No podrás asistir?</h2><ul class="dota">${l.map((n) => { const s = pendienteMia(n.fecha); return `<li class="medio"><span class="mes">${R.fechaLarga(n.fecha)}</span>${s ? `<span class="et">Esperando a ${esc(R.nombreCorto(s.destinoNombre))}</span>` : `<button class="mini" data-a="buscar-r" data-v="${n.fecha}">Buscar reemplazo</button>`}</li>`; }).join('')}</ul></section>`;
+  const parte = (f, o) => new Date(f + 'T12:00:00Z').toLocaleDateString('es-CL', { ...o, timeZone: 'UTC' }).replace('.', '');
+  return `<section class="reemp"><h2><span aria-hidden="true">🔁</span> Solicitud de reemplazo</h2><p class="suave">Toca el día en que no podrás asistir</p><div class="fechas">${l.map((n) => { const s = pendienteMia(n.fecha);
+    return `<button class="${s ? 'espera' : ''}" data-a="reemplazo" data-v="${n.fecha}" aria-label="${R.fechaLarga(n.fecha)}${s ? ', solicitud enviada' : ', buscar reemplazo'}"><small>${parte(n.fecha, { weekday: 'short' })}</small><b>${Number(n.fecha.slice(8))}</b><small>${s ? '⏳' : parte(n.fecha, { month: 'short' })}</small></button>`; }).join('')}</div></section>`;
+}
+// Estado de unidades en una línea: igual en todas las pantallas del bombero.
+const estadoUnidades = (n) => `<div class="unidades"><h3>Estado de unidades</h3><div class="carros">${S.cfg.unidades.map((u) => `<span class="carro ${R.enServicio(n, u) ? 'on' : ''}"><b>${esc(u)}</b><em>${sello(n, u)}</em></span>`).join('')}</div></div>`;
+// Toda la noche, o hasta qué hora se queda (00:00 a 09:00, tocando la hora y los minutos).
+const campoTipo = (yo) => `<div class="ops dos-op"><label class="op"><input type="radio" name="tipo" value="Completa" checked>${yo ? 'Me quedo' : 'Se queda'} toda la noche</label><label class="op"><input type="radio" name="tipo" value="Parcial">${yo ? 'Me retiro' : 'Se retira'} antes</label></div>
+  <fieldset id="retiro" class="retiro" hidden><legend>¿A qué hora ${yo ? 'te retiras' : 'se retira'}?</legend><div class="horas">${Array.from({ length: 10 }, (_, h) => `<label><input type="radio" name="rh" value="0${h}"><span>${h}</span></label>`).join('')}</div>
+  <div class="horas min">${['00', '15', '30', '45'].map((m) => `<label><input type="radio" name="rm" value="${m}" ${m === '00' ? 'checked' : ''}><span>:${m}</span></label>`).join('')}</div><p class="sale" aria-live="polite">Elige la hora</p></fieldset>`;
+const horaRetiro = (d) => (d.get('tipo') !== 'Parcial' ? '' : `${d.get('rh') || '--'}:${d.get('rm') || '00'}`);
+function verRetiro(f) {
+  const p = f.elements.tipo.value === 'Parcial', h = f.elements.rh.value; $('#retiro', f).hidden = !p;
+  if (h === '09') f.elements.rm.value = '00';
+  f.querySelectorAll('[name=rm]').forEach((x) => { x.disabled = h === '09' && x.value !== '00'; });
+  const e = $('.error', f); if (e) e.textContent = '';
+  $('.sale', f).textContent = h ? `Retiro a las ${h}:${f.elements.rm.value}` : 'Elige la hora';
 }
 const svg = (d) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICONO = { persona: svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>'), flecha: svg('<path d="M9 5l7 7-7 7"/>'), abajo: svg('<path d="M6 9l6 6 6-6"/>'), carro: svg('<path d="M2 7h12v10H2zM14 10h4l4 4v3h-8M5 7V4M11 7V4M4 4h8"/><circle cx="7" cy="18" r="2"/><circle cx="17.5" cy="18" r="2"/>'), listo: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
@@ -414,7 +438,7 @@ function hojaDia(f, repintar = false) {
   const mal = R.noPuedeReservar(n, yo, c, hoy.fecha), mio = n.gente[yo.id], esHoy = f === hoy.fecha, nom = (id) => esc(R.nombreCorto(S.bomberos.find((b) => b.id === id)?.nombre || 'otro bombero'));
   const ficha = (cl, ic, t, x = '') => `<p class="estado ${cl}">${ic}<span><b>${t}</b>${x ? ` ${x}` : ''}</span></p>`;
   let arriba;
-  if (mio) arriba = ficha('h', ICONO.listo, f < hoy.fecha ? 'Estuviste de guardia' : 'Ya estás anotado', [mio.tipo === 'Parcial' ? `Parcial, retiro ${mio.hora}` : '', mio.por ? `Esta noche le cuenta a ${nom(mio.por)}` : ''].filter(Boolean).join('. '));
+  if (mio) arriba = ficha('h', ICONO.listo, f < hoy.fecha ? 'Estuviste de guardia' : 'Ya estás anotado', [mio.tipo === 'Parcial' ? `Te retiras a las ${mio.hora}` : '', mio.por ? `Esta noche le cuenta a ${nom(mio.por)}` : ''].filter(Boolean).join('. '));
   else if (f < hoy.fecha) arriba = ficha('f', ICONO.calendario, 'Esta noche ya pasó');
   else arriba = mal ? ficha('f', ICONO.calendario, mal) : `<button class="p" data-a="reservar" data-v="${f}">Reservar cama</button>`;
   // De madrugada y hasta el cierre del plazo, la guardia en curso es la de ayer: su acceso también aparece en la ficha de hoy.
@@ -422,26 +446,26 @@ function hojaDia(f, repintar = false) {
   const llamados = turno.map((x) => `<button class="sirena" data-a="despachos" data-v="${x}"><span aria-hidden="true">🚨</span>Despachos${x === f ? '' : ' del ' + fechaCorta(x).slice(0, 5)}${ICONO.flecha}</button>`).join('');
   const conduce = (b) => (R.tieneUnidad(n, b.id) ? '<span class="et v">Conductor</span>' : '');
   const puedo = mio && yo.conductor && f >= hoy.fecha && !n.cuartelero && !R.tieneUnidad(n, yo.id) ? yo.unidades.filter((u) => c.unidades.includes(u) && !n.unidades[u]) : [];
-  const fila = (b) => { const et = `${b === jefe ? '<span class="et a">A Cargo</span>' : ''}${b.calidad && b.calidad !== 'Operativo' ? `<span class="et">${b.calidad}</span>` : ''}${b.r.ext ? `<span class="et">Externo · ${esc(b.compania)}, ${esc(b.cuerpo)}</span>` : ''}${b.r.tipo === 'Parcial' ? `<span class="et">Parcial · retiro ${b.r.hora}</span>` : ''}${b.r.de ? `<span class="et">Reemplaza a ${nom(b.r.de)}</span>` : ''}${conduce(b)}`;
-    return `<li class="persona">${avatar(b)}<div><b>${esc(b.nombre)}</b>${b.cargo || et ? `<div class="fila chicos">${b.cargo ? `<span class="suave">${esc(b.cargo)}</span>` : ''}${et}</div>` : ''}</div><span class="ins">${ins(b.especialidades)}</span></li>`; };
+  const fila = (b) => { const et = `${b === jefe ? '<span class="et a">A Cargo</span>' : ''}${b.calidad && b.calidad !== 'Operativo' ? `<span class="et">${b.calidad}</span>` : ''}${b.r.ext ? `<span class="et">Externo · ${esc(b.compania)}, ${esc(b.cuerpo)}</span>` : ''}${b.r.tipo === 'Parcial' ? `<span class="et">Se retira a las ${b.r.hora}</span>` : ''}${b.r.de ? `<span class="et">Reemplaza a ${nom(b.r.de)}</span>` : ''}${conduce(b)}`;
+    return `<li class="persona">${avatar(b)}<div><b>${esc(R.nombreCorto(b.nombre))}</b>${b.cargo || et ? `<div class="fila chicos">${b.cargo ? `<span class="suave">${esc(b.cargo)}</span>` : ''}${et}</div>` : ''}</div><span class="ins">${ins(b.especialidades)}</span></li>`; };
   const des = S.enviados[f] || [], alto = $hoja.scrollTop;
   const dia = R.fechaLarga(f).replace(', ', ' ');
   abrirHoja(`<div class="fila entre dia-cab"><div><h2 class="mes">${esHoy ? 'Hoy, ' : ''}${dia}</h2></div><button class="mini" data-a="cerrar">Cerrar</button></div>
     ${arriba}
-    <div class="grupo"><h3>Estado de unidades</h3><div class="carros">${c.unidades.map((u) => `<span class="carro ${R.enServicio(n, u) ? 'on' : ''}">${ICONO.carro}<b>${esc(u)}</b><em>${sello(n, u)}</em></span>`).join('')}</div>${n.cuartelero ? '<p class="suave">En servicio por 38-2</p>' : ''}${puedo.length ? `<div class="fila poner"><span>Poner en servicio:</span>${puedo.map((u) => `<button class="mini" data-a="unidad" data-v="${f}|${esc(u)}" aria-label="Poner ${esc(u)} en servicio">${esc(u)}</button>`).join('')}</div>` : ''}</div>
+    <div class="grupo">${estadoUnidades(n)}${n.cuartelero ? '<p class="suave">En servicio por 38-2</p>' : ''}${puedo.length ? `<div class="fila poner"><span>Poner en servicio:</span>${puedo.map((u) => `<button class="mini" data-a="unidad" data-v="${f}|${esc(u)}" aria-label="Poner ${esc(u)} en servicio">${esc(u)}</button>`).join('')}</div>` : ''}</div>
     ${llamados ? `<div class="fila">${llamados}</div>` : ''}
     <div class="grupo"><h3>${esHoy ? 'Dotación de la guardia de hoy' : 'Dotación de la guardia'}</h3>${lista.length ? `<ul class="lista">${lista.map(fila).join('')}</ul>` : '<p class="suave">Nadie se ha anotado.</p>'}</div>
     ${des.length ? `<h3>Llamados (${des.length})</h3><ul class="dota">${des.map((d) => `<li><div><b class="mono">${d.hora}</b> ${esc(d.clave)} · ${esc(d.unidad)}<br><span class="suave">${esc(d.direccion)}</span></div></li>`).join('')}</ul>` : ''}`, { fecha: f });
   if (repintar) $hoja.scrollTop = alto;
 }
 function hojaReservar(f) {
-  abrirHoja(`${cab('Reservar cama')}<p>${R.fechaLarga(f)}</p><form data-f="reservar" data-v="${f}"><div class="ops"><label class="op"><input type="radio" name="tipo" value="Completa" checked>Completa</label><label class="op"><input type="radio" name="tipo" value="Parcial">Parcial</label></div>
-    <label id="retiro" hidden>Hora de retiro<input name="hora" type="time"></label><p class="suave">Después de reservar no podrás borrarte: si no puedes asistir, tendrás que conseguir reemplazo.</p><p class="error" role="alert"></p><button class="p">Confirmar reserva</button></form>`);
+  abrirHoja(`<div class="fila entre dia-cab"><h2 class="mes">${R.fechaLarga(f).replace(', ', ' ')}</h2><button class="mini" data-a="cerrar">Cerrar</button></div>${estadoUnidades(nocheDe(f))}<form data-f="reservar" data-v="${f}">${campoTipo(true)}
+    <p class="suave">Después de reservar no podrás borrarte. Si no puedes asistir, tendrás que conseguir reemplazo.</p><p class="error" role="alert"></p><button class="p">Reservar cama</button></form>`);
 }
 function hojaBuscar(f) {
   const l = R.candidatos(nocheDe(f), S.cuenta.bomberoId, S.bomberos, S.cfg, R.ahora());
   abrirHoja(`${cab('<span aria-hidden="true">🔎</span> Buscar reemplazo')}<ul class="pasos"><li><span aria-hidden="true">📅</span>Guardia del ${R.fechaLarga(f).replace(', ', ' ')}</li><li><span aria-hidden="true">🛏️</span>Tu reserva sigue activa hasta que alguien acepte</li></ul><input id="filtro-r" type="search" placeholder="Buscar por nombre" aria-label="Buscar">
-    <p class="error" role="alert"></p>${l.length ? `<ul class="lista" id="cand">${l.map((b) => `<li data-n="${esc(R.normal(b.nombre))}"><button class="item" data-a="pedir" data-v="${f}|${b.id}"><span class="mono">${b.registro}</span><span><b>${esc(b.nombre)}</b><small>${[b.cargo, nocheDe(f).gente[b.id] ? 'Ya anotado esa noche' : ''].filter(Boolean).map(esc).join(' · ')}</small></span><span class="ins">${ins(b.especialidades)}</span></button></li>`).join('')}</ul>` : '<p>No hay nadie que quepa esa noche. Avisa al Administrador.</p>'}`);
+    <p class="error" role="alert"></p>${l.length ? `<ul class="lista" id="cand">${l.map((b) => `<li data-n="${esc(R.normal(b.nombre))}"><button class="item" data-a="pedir" data-v="${f}|${b.id}">${avatar(b)}<span><b>${esc(R.nombreCorto(b.nombre))}</b><small>N° <span class="mono">${b.registro}</span>${[b.cargo, nocheDe(f).gente[b.id] ? 'Ya anotado esa noche' : ''].filter(Boolean).map((x) => ' · ' + esc(x)).join('')}</small></span><span class="ins">${ins(b.especialidades)}</span></button></li>`).join('')}</ul>` : '<p>No hay nadie que quepa esa noche. Avisa al Administrador.</p>'}`);
 }
 function hojaDespachos(f) {
   verBorradores(f); verDespachos(f);
@@ -461,7 +485,7 @@ function hojaDespacho(f, d) {
 const solDe = (l, id) => { const s = l.find((x) => x.id === id); if (!s) throw new D.Aviso('Esa solicitud ya cambió. Vuelve a revisar.'); return s; };
 const desp = (v) => { const [f, id] = v.split('|'); return [f, S.borradores[f]?.find((d) => d.id === id)]; };
 const FORM_G = {
-  async reservar(d, f) { await D.reservar(yoB(), f, d.get('tipo'), d.get('hora') || '', S.cfg); hojaDia(f); avisar('Cama reservada.'); },
+  async reservar(d, f) { await D.reservar(yoB(), f, d.get('tipo'), horaRetiro(d), S.cfg); hojaDia(f); avisar('Cama reservada.'); },
   async despacho(d, v) {
     const [f, previo] = desp(v), b = S.bomberos.find((x) => x.id === d.get('obacId'));
     const n = { fecha: f, hora: d.get('hora'), unidad: d.get('unidad'), clave: d.get('clave'), direccion: d.get('direccion').trim(), obacId: d.get('obacId'), obacNombre: b?.nombre || '', cantidad: Number(d.get('cantidad')) };
@@ -475,7 +499,11 @@ const ACC_G = {
   async 'unidad-si'(v) { const [f, u] = v.split('|'); await D.confirmarUnidad(yoB(), f, u); hojaDia(f); avisar(`${u} en servicio.`); },
   pedir(v) { const [f, id] = v.split('|'); const b = buscarB(id); abrirHoja(`${cab('<span aria-hidden="true">🤝</span> Pedir reemplazo')}<div class="quien">${avatar(b, 'gr')}<b>${esc(b.nombre)}</b></div><ul class="pasos"><li><span aria-hidden="true">🧑‍🚒</span>Le pedirás que cubra tu guardia del ${R.fechaLarga(f).replace(', ', ' ')}</li><li><span aria-hidden="true">📲</span>La solicitud le aparecerá al entrar a la aplicación</li></ul><p class="error" role="alert"></p><div class="fila"><button class="p" data-a="pedir-si" data-v="${esc(v)}">Enviar solicitud</button><button data-a="buscar-r" data-v="${f}">Volver</button></div>`); },
   async 'pedir-si'(v) { const [f, id] = v.split('|'); if (pendienteMia(f)) throw new D.Aviso('Ya tienes una solicitud pendiente para esa noche.'); await D.pedirReemplazo(yoB(), buscarB(id), f); cerrarHoja(); avisar('Solicitud enviada.'); },
-  async 'cancelar-r'(v) { await D.cancelarSolicitud(solDe(S.enviadas, v)); avisar('Solicitud cancelada.'); },
+  reemplazo(f) {
+    const s = pendienteMia(f); if (!s) return hojaBuscar(f);
+    abrirHoja(`${cab('<span aria-hidden="true">⏳</span> Solicitud enviada')}<div class="quien">${avatar(buscarB(s.destinoId) || { nombre: s.destinoNombre }, 'gr')}<b>${esc(s.destinoNombre)}</b></div><p>Aún no responde por la guardia del ${R.fechaLarga(f).replace(', ', ' ')}.</p><p class="error" role="alert"></p><div class="fila"><button data-a="cancelar-r" data-v="${esc(s.id)}">Cancelar solicitud</button></div>`);
+  },
+  async 'cancelar-r'(v) { await D.cancelarSolicitud(solDe(S.enviadas, v)); cerrarHoja(); avisar('Solicitud cancelada.'); },
   async 'rechazar-r'(v) { await D.rechazarSolicitud(solDe(S.recibidas, v)); avisar('Respuesta enviada.'); },
   async 'visto-r'(v) { await D.marcarVista(solDe(S.enviadas, v)); },
   async 'aceptar-r'(v) { const s = solDe(S.recibidas, v), si = await D.aceptarSolicitud(s, yoB(), S.cfg); avisar(si ? 'Aceptaste el reemplazo. Quedaste anotado.' : `${s.origenNombre} ya no está anotado esa noche.`); },
@@ -519,65 +547,64 @@ function irDia(f) {
 const vencidos = () => S.vencer.filter((d) => d.creadoEn && Date.now() - aFecha(d.creadoEn) > S.cfg.plazoBorradorH * 36e5).sort((a, b) => a.fecha.localeCompare(b.fecha));
 function filasDotacion(f, n) {
   const { jefe, lista } = R.dotacion(n, S.bomberos);
-  return lista.length ? `<ul class="lista">${lista.map((b) => { const u = S.cfg.unidades.filter((x) => n.unidades[x] === b.id);
-    return `<li><button class="item pers" data-a="puesto" data-v="${f}|${b.id}">${avatar(b)}<span><b>${esc(b.nombre)}</b><small>${[b.cargo, b.r.ext ? `Externo · ${b.compania}, ${b.cuerpo}` : '', b.r.tipo === 'Parcial' ? `Parcial, retiro ${b.r.hora}` : '', b.r.de ? `Reemplaza a ${nombreDe(b.r.de, n)}` : '', b.r.por ? `Le cuenta a ${nombreDe(b.r.por, n)}` : ''].filter(Boolean).map(esc).join(' · ')}</small><span class="fila chicos">${b === jefe ? '<span class="et a">A Cargo</span>' : ''}${b.calidad && b.calidad !== 'Operativo' ? `<span class="et">${esc(b.calidad)}</span>` : ''}${u.length ? `<span class="et v">En servicio: ${esc(u.join(' y '))}</span>` : b.conductor ? '<span class="et">Conductor</span>' : ''}</span></span><span class="ins">${ins(b.especialidades)}</span></button></li>`; }).join('')}</ul>` : '<p class="suave">Nadie se ha anotado.</p>';
+  return lista.length ? `<ul class="lista">${lista.map((b) => { const et = `${b === jefe ? '<span class="et a">A Cargo</span>' : ''}${b.cargo ? `<span class="suave">${esc(b.cargo)}</span>` : ''}${b.calidad && b.calidad !== 'Operativo' ? `<span class="et">${esc(b.calidad)}</span>` : ''}${R.tieneUnidad(n, b.id) ? '<span class="et v">Conductor</span>' : ''}${b.r.ext ? `<span class="et">${esc(b.compania)}, ${esc(b.cuerpo)}</span>` : ''}${b.r.tipo === 'Parcial' ? `<span class="et">Se retira a las ${b.r.hora}</span>` : ''}${b.r.de ? `<span class="et">Reemplaza a ${esc(R.nombreCorto(nombreDe(b.r.de, n)))}</span>` : ''}${b.r.por ? `<span class="et">Le cuenta a ${esc(R.nombreCorto(nombreDe(b.r.por, n)))}</span>` : ''}`;
+    return `<li><button class="persona" data-a="puesto" data-v="${f}|${b.id}">${avatar(b)}<span><b>${esc(R.nombreCorto(b.nombre))}</b>${et ? `<span class="fila chicos">${et}</span>` : ''}</span><span class="ins">${ins(b.especialidades)}</span></button></li>`; }).join('')}</ul>` : '<p class="suave">Nadie se ha anotado.</p>';
 }
 function panelResumen() {
-  const f = S.dia, n = nocheDe(f), hoy = R.ahora().fecha, c = S.cfg, { jefe, lista } = R.dotacion(n, S.bomberos), v = vencidos();
-  const uni = c.unidades.map((u) => { const id = n.unidades[u]; return `<div class="uni ${R.enServicio(n, u) ? 'on' : ''}"><b>${esc(u)}</b><span class="clave">${sello(n, u)}</span><p>${n.cuartelero ? 'En servicio por 38-2' : id ? esc(R.nombreCorto(nombreDe(id, n))) : 'Sin conductor'}</p>${id && !n.cuartelero ? `<button class="mini" data-a="liberar" data-v="${f}|${esc(u)}">Liberar</button>` : ''}</div>`; }).join('');
-  const sinCond = lista.filter((b) => !R.tieneUnidad(n, b.id)), esp = {}; sinCond.forEach((b) => R.insignias(b.especialidades).forEach((i) => { (esp[i.sigla] ??= { ...i, k: 0 }).k++; }));
-  return `<div class="fila entre"><h1 class="mes">${f === hoy ? 'Hoy, ' : ''}${R.fechaLarga(f)}</h1><div class="fila"><input id="dia-r" type="date" value="${f}" aria-label="Elegir fecha" style="width:auto">${f === hoy ? '' : '<button class="mini" data-a="hoy">Volver a hoy</button>'}</div></div>
+  const f = S.dia, n = nocheDe(f), hoy = R.ahora().fecha, c = S.cfg, { jefe, lista } = R.dotacion(n, S.bomberos), v = vencidos(), quien = (id) => lista.find((b) => b.id === id) || { nombre: nombreDe(id, n) };
+  const uni = c.unidades.map((u) => { const id = n.unidades[u]; return `<div class="uni ${R.enServicio(n, u) ? 'on' : ''}"><b>${esc(u)}</b><span class="clave">${sello(n, u)}</span>${n.cuartelero ? '<p>En servicio por 38-2</p>' : id ? `<p class="cond">${avatar(quien(id), 'ch')}${esc(R.nombreCorto(nombreDe(id, n)))}</p><button class="mini" data-a="liberar" data-v="${f}|${esc(u)}">Liberar</button>` : '<p>Sin conductor</p>'}</div>`; }).join('');
+  const esp = {}; lista.filter((b) => !R.tieneUnidad(n, b.id)).forEach((b) => R.insignias(b.especialidades).forEach((i) => { (esp[i.sigla] ??= { ...i, k: 0 }).k++; }));
+  const orden = ['T', ...Object.keys(R.ESPECIALIDADES)], le = Object.values(esp).sort((a, b) => orden.indexOf(a.sigla) - orden.indexOf(b.sigla));
+  return `<div class="fila entre dia-cab"><h1 class="mes">${f === hoy ? 'Hoy, ' : ''}${R.fechaLarga(f).replace(', ', ' ')}</h1><div class="fila">${f === hoy ? '' : '<button class="mini" data-a="hoy">Volver a hoy</button>'}<label class="elige" title="Elegir otra fecha">${ICONO.calendario}<input id="dia-r" type="date" value="${f}" aria-label="Elegir fecha"></label></div></div>
     ${v.length ? `<button class="alerta" data-a="tab" data-v="despachos">${plural(v.length, 'despacho')} en borrador por más de ${c.plazoBorradorH} h. Revisar</button>` : ''}
     <div class="unis">${uni}</div>
-    <div class="cajas claras"><div><b>${R.ocupadas(n)}</b><span>de ${R.camas(c)} camas</span></div><div><b>${n.hombres.length}</b><span>de ${c.camasHombres} hombres</span></div><div><b>${n.mujeres.length}</b><span>de ${c.camasMujeres} mujeres</span></div></div>
-    <div class="cargo"><span class="icono">${ICONO.persona}</span><span><small>Bombero a cargo${n.aCargoManual && jefe?.id === n.aCargoManual ? ', fijado a mano' : ''}</small><b>${jefe ? esc(R.nombreCorto(jefe.nombre)) : 'Sin asignar'}</b></span><button class="mini" data-a="noche" data-v="${f}">Editar noche</button></div>
-    <section class="bloque"><h2>Dotación (${lista.length})</h2>${filasDotacion(f, n)}${Object.keys(esp).length ? `<div class="fila"><span class="suave">Especialidades, sin conductores:</span>${Object.values(esp).map((i) => `<span class="fila chicos" style="margin:0"><span class="in" style="background:${i.color}" title="${i.nombre}">${i.sigla}</span>${i.k}</span>`).join('')}</div>` : ''}</section>
-    <section class="bloque"><h2>Respaldo</h2><p class="suave">Descarga toda la información de la app en un archivo. Tiene datos personales: guárdalo en un lugar seguro.</p><div><button data-a="respaldo">Descargar respaldo</button></div></section>`;
+    <div class="cajas claras bajas"><div><b>${R.ocupadas(n)}</b><span>de ${R.camas(c)} camas</span></div><div><b>${n.hombres.length}</b><span>de ${c.camasHombres} hombres</span></div><div><b>${n.mujeres.length}</b><span>de ${c.camasMujeres} mujeres</span></div></div>
+    <div class="cargo">${jefe ? avatar(jefe, 'gr') : `<span class="icono">${ICONO.persona}</span>`}<span><small>Bombero a cargo</small><b>${jefe ? esc(R.nombreCorto(jefe.nombre)) : 'Sin asignar'}</b></span><button class="mini" data-a="noche" data-v="${f}">Editar noche</button></div>
+    <section class="bloque junto"><h2>Dotación de guardia</h2>${filasDotacion(f, n)}${le.length ? `<h3>Especialidades</h3><ul class="esp">${le.map((i) => `<li><span class="in" style="background:${i.color}">${i.sigla}</span><span>${i.nombre}</span><b>${i.k}</b></li>`).join('')}</ul>` : ''}</section>
+    <section class="bloque junto"><h2>Ver los mensajes animados</h2><p class="suave">Vista previa de lo que ve el bombero. Toca de nuevo para ver otra versión.</p><div class="fila"><button class="mini" data-a="ver-fiesta" data-v="cumplio">🎉 Obligación cumplida</button><button class="mini" data-a="ver-fiesta" data-v="guardian">🏅 Guardián Permanente</button></div></section>`;
 }
 const panelReservas = () => `<p class="suave">Toca una noche para anotar o quitar bomberos, agregar externos y manejar las unidades. Puedes cambiar cualquier fecha.</p>${calendario(R.ahora().fecha, 'noche')}`;
 const panelCuartelero = () => `<p class="suave">Toca una noche para marcar o quitar al Cuartelero (38-2). Con Cuartelero, todas las unidades quedan 0-9.</p>${calendario(R.ahora().fecha, 'cuart')}`;
 
 // ---- Ficha de la noche ----
+// La noche como un tablero de camas: cama libre = anotar; persona = cambiar o quitar.
 function hojaNoche(f, repintar = false) {
-  const n = nocheDe(f), c = S.cfg, { libres, lista } = R.dotacion(n, S.bomberos), alto = $hoja.scrollTop, des = S.enviados[f] || []; verDespachos(f);
-  const sal = Object.entries(n.salio);
-  abrirHoja(`${cab(`<span class="mes">${R.fechaLarga(f)}</span>`)}
-    <div class="fila">${c.unidades.map((u) => `<span class="et ${R.enServicio(n, u) ? 'v' : 'r'}">${sello(n, u)} ${esc(u)}</span>`).join('')}<span class="suave">Hombres ${n.hombres.length} de ${c.camasHombres}, mujeres ${n.mujeres.length} de ${c.camasMujeres}</span></div>
-    <div class="fila"><button class="p" data-a="anotar" data-v="${f}">Anotar bombero</button><button data-a="externo" data-v="${f}">Agregar externo</button><button data-a="cuart" data-v="${f}">${n.cuartelero ? 'Quitar Cuartelero' : 'Marcar Cuartelero'}</button></div>
-    <label>Bombero a cargo<select id="jefe" data-f="${f}"><option value="">Automático</option>${libres.map((b) => `<option value="${b.id}" ${n.aCargoManual === b.id ? 'selected' : ''}>${esc(b.nombre)}</option>`).join('')}</select></label><p class="error" role="alert"></p>
-    <h3>Dotación (${lista.length})</h3>${filasDotacion(f, n)}
-    ${sal.length ? `<h3>Ya no van (${sal.length})</h3><ul class="dota">${sal.map(([id, x]) => `<li><div><b>${esc(nombreDe(id, n))}</b> <span class="et">${x.estado}</span><br><span class="suave">${x.estado === 'Reemplazada' ? 'Lo cubre ' + esc(nombreDe(x.por, n)) : esc(x.motivo || '')}</span></div></li>`).join('')}</ul>` : ''}
-    ${des.length ? `<h3>Llamados enviados (${des.length})</h3><ul class="dota">${des.map((d) => `<li><div><b class="mono">${d.hora}</b> ${esc(d.clave)} · ${esc(d.unidad)}<br><span class="suave">${esc(d.direccion)}</span></div></li>`).join('')}</ul>` : ''}`, { fecha: f, admin: true });
+  const n = nocheDe(f), c = S.cfg, { jefe, lista } = R.dotacion(n, S.bomberos), alto = $hoja.scrollTop, sal = Object.entries(n.salio), abierto = !!$('.cambios[open]', $hoja);
+  const pieza = (titulo, sexo, ids, tope) => { const l = lista.filter((b) => ids.includes(b.id)), libres = Math.max(0, tope - l.length);
+    return `<section class="pieza"><h3>${titulo}</h3><div class="camas">${l.map((b) => `<button class="cama ${b === jefe ? 'jefe' : ''}" data-a="puesto" data-v="${f}|${b.id}">${avatar(b, 'gr')}<b>${esc(R.nombreCorto(b.nombre))}</b>${b === jefe ? '<span class="et a">A Cargo</span>' : R.tieneUnidad(n, b.id) ? '<span class="et v">Conductor</span>' : b.r.ext ? '<span class="et">Externo</span>' : b.calidad !== 'Operativo' ? `<span class="et">${esc(b.calidad)}</span>` : ''}${b.r.tipo === 'Parcial' ? `<small>hasta las ${b.r.hora}</small>` : ''}</button>`).join('')}${`<button class="cama libre" data-a="anotar" data-v="${f}|${sexo}" aria-label="Anotar en ${titulo.toLowerCase()}"><span>+</span>Libre</button>`.repeat(libres)}</div>${libres ? '' : `<button class="enlace" data-a="anotar" data-v="${f}|${sexo}">Sin camas libres. Anotar igual</button>`}</section>`; };
+  abrirHoja(`<div class="fila entre dia-cab"><h2 class="mes">${R.fechaLarga(f).replace(', ', ' ')}</h2><button class="mini" data-a="cerrar">Cerrar</button></div><p class="suave">Toca una cama libre para anotar a alguien, o a una persona para cambiarla.</p>
+    ${pieza('Dormitorio de hombres', 'M', n.hombres, c.camasHombres)}${pieza('Dormitorio de mujeres', 'F', n.mujeres, c.camasMujeres)}
+    ${sal.length ? `<details class="cambios" ${abierto ? 'open' : ''}><summary>Reemplazados y quitados</summary><ul class="dota">${sal.map(([id, x]) => `<li class="con">${avatar(S.bomberos.find((b) => b.id === id) || { nombre: nombreDe(id, n) })}<div><b>${esc(R.nombreCorto(nombreDe(id, n)))}</b> <span class="et">${x.estado === 'Cancelada' ? 'Quitado' : 'Reemplazado'}</span><br><span class="suave">${x.estado === 'Reemplazada' ? 'Lo cubre ' + esc(R.nombreCorto(nombreDe(x.por, n))) : esc(x.motivo || '')}</span></div></li>`).join('')}</ul></details>` : ''}`, { fecha: f, admin: true });
   if (repintar) $hoja.scrollTop = alto;
 }
-async function cambiarJefe(f, id) { await D.cambiarNoche(f, 'a_cargo_manual', id ? nombreDe(id, nocheDe(f)) : 'Vuelve al automático', (n) => ({ ...n, aCargoManual: id || null })); avisar(id ? 'Bombero a cargo fijado.' : 'Vuelve al orden automático.'); }
 const enNoche = (v) => { const [f, id] = v.split('|'); return { f, id, n: nocheDe(f), b: R.dotacion(nocheDe(f), S.bomberos).lista.find((x) => x.id === id) }; };
 function hojaPuesto(v) {
   const { f, id, n, b } = enNoche(v); if (!b) return hojaNoche(f);
   const mias = S.cfg.unidades.filter((u) => n.unidades[u] === id), otras = b.conductor && !n.cuartelero && !mias.length ? b.unidades.filter((u) => !n.unidades[u]) : [];
-  abrirHoja(`${cab(esc(b.nombre))}<p class="suave">${R.fechaLarga(f)}</p>${n.cuartelero && b.conductor ? '<p>Hay Cuartelero: las unidades ya están en servicio por 38-2.</p>' : ''}
+  abrirHoja(`<div class="fila entre"><div class="quien">${avatar(b, 'gr')}<b>${esc(b.nombre)}</b></div><button class="mini" data-a="cerrar">Cerrar</button></div><p class="suave">${R.fechaLarga(f).replace(', ', ' ')}</p>${n.cuartelero && b.conductor ? '<p>Hay Cuartelero: las unidades ya están en servicio por 38-2.</p>' : ''}
     ${mias.map((u) => `<button data-a="liberar" data-v="${f}|${esc(u)}">Liberar ${esc(u)}</button>`).join('')}${otras.map((u) => `<button data-a="unidad-a" data-v="${f}|${id}|${esc(u)}">Poner ${esc(u)} en servicio</button>`).join('')}
     <form data-f="quitar" data-v="${esc(v)}"><label>Motivo para quitarlo de esta noche<input name="motivo" maxlength="200" minlength="3" required></label><p class="error" role="alert"></p><div class="fila"><button class="peligro">Quitar de la noche</button><button type="button" data-a="noche" data-v="${f}">Volver</button></div></form>`);
 }
-function hojaAnotar(f) {
-  const n = nocheDe(f), l = S.bomberos.filter((b) => b.habilitado && !n.gente[b.id]).sort((a, b) => a.registro - b.registro);
-  abrirHoja(`${cab('Anotar bombero')}<p>${R.fechaLarga(f)}</p><input id="filtro-r" type="search" placeholder="Buscar por nombre" aria-label="Buscar"><ul class="lista" id="cand">${l.map((b) => `<li data-n="${esc(R.normal(b.nombre))}"><button class="item" data-a="anotar-a" data-v="${f}|${b.id}"><span class="mono">${b.registro}</span><span><b>${esc(b.nombre)}</b><small>${[b.cargo, b.calidad === 'Operativo' ? '' : b.calidad].filter(Boolean).map(esc).join(' · ')}</small></span><span class="ins">${ins(b.especialidades)}</span></button></li>`).join('')}</ul>`);
+function hojaAnotar(v) {
+  const [f, sexo] = v.split('|'), n = nocheDe(f), l = S.bomberos.filter((b) => b.habilitado && b.sexo === sexo && !n.gente[b.id]).sort((a, b) => a.registro - b.registro);
+  abrirHoja(`${cab(sexo === 'M' ? 'Anotar bombero' : 'Anotar bombera')}<input id="filtro-r" type="search" placeholder="Buscar por nombre" aria-label="Buscar">${l.length ? '' : '<p class="suave">Ya están todos anotados esa noche.</p>'}<ul class="lista" id="cand" ${l.length ? '' : 'hidden'}>${l.map((b) => `<li data-n="${esc(R.normal(b.nombre))}"><button class="item" data-a="anotar-a" data-v="${f}|${b.id}">${avatar(b)}<span><b>${esc(R.nombreCorto(b.nombre))}</b><small>${['N° ' + b.registro, b.cargo, b.calidad === 'Operativo' ? '' : b.calidad].filter(Boolean).map(esc).join(' · ')}</small></span><span class="ins">${ins(b.especialidades)}</span></button></li>`).join('')}</ul>
+    <div class="fila"><button data-a="noche" data-v="${f}">Volver</button><button class="enlace" data-a="externo" data-v="${esc(v)}">Viene de otra compañía o cuerpo</button></div>`);
 }
-const campoTipo = '<div class="ops"><label class="op"><input type="radio" name="tipo" value="Completa" checked>Completa</label><label class="op"><input type="radio" name="tipo" value="Parcial">Parcial</label></div><label id="retiro" hidden>Hora de retiro<input name="hora" type="time"></label>';
 function hojaAnotarA(v) {
   const [f, id] = v.split('|'), b = buscarB(id), n = nocheDe(f), av = [R.sinCupo(n, b, S.cfg), n.salio[id]?.estado === 'Reemplazada' ? 'Esa noche consiguió un reemplazo.' : ''].filter(Boolean);
-  abrirHoja(`${cab(esc(b.nombre))}<p>${R.fechaLarga(f)}</p>${av.map((x) => `<p class="ojo">${x} Puedes anotarlo igual.</p>`).join('')}<form data-f="anotar" data-v="${esc(v)}">${campoTipo}<p class="error" role="alert"></p><div class="fila"><button class="p">Anotar</button><button type="button" data-a="anotar" data-v="${f}">Volver</button></div></form>`);
+  abrirHoja(`<div class="fila entre"><div class="quien">${avatar(b, 'gr')}<b>${esc(b.nombre)}</b></div><button class="mini" data-a="cerrar">Cerrar</button></div><p class="suave">${R.fechaLarga(f).replace(', ', ' ')}</p>${av.map((x) => `<p class="ojo">${x} Puedes anotarlo igual.</p>`).join('')}<form data-f="anotar" data-v="${esc(v)}">${campoTipo(false)}<p class="error" role="alert"></p><div class="fila"><button class="p">Anotar</button><button type="button" data-a="anotar" data-v="${f}|${b.sexo}">Volver</button></div></form>`);
 }
-function hojaExterno(f) {
+function hojaExterno(v) {
+  const [f, sexo] = v.split('|');
   const chk = (n, x, t) => `<label class="op"><input type="checkbox" name="${n}" value="${esc(x)}">${esc(t)}</label>`;
-  abrirHoja(`${cab('Agregar externo')}<p>Solo por la noche del ${R.fechaLarga(f)}. No queda a cargo ni cuenta en la asistencia.</p><form data-f="externo" data-v="${f}"><label>Nombre<input name="nombre" maxlength="100" required></label>
-    <div class="dos"><label>Compañía<input name="compania" maxlength="60" required></label><label>Cuerpo<input name="cuerpo" maxlength="60" required></label><label>Sexo<select name="sexo" required><option value="">Elegir</option><option value="M">Hombre</option><option value="F">Mujer</option></select></label><label>Calidad<select name="calidad">${R.CALIDADES.map((x) => `<option>${x}</option>`).join('')}</select></label></div>
-    <div class="campo" role="group" aria-label="Unidades que conduce">Conductor de<div class="ops">${S.cfg.unidades.map((u) => chk('unidades', u, u)).join('')}</div></div><div class="campo" role="group" aria-label="Especialidades">Especialidades<div class="ops">${Object.entries(R.ESPECIALIDADES).map(([k, e]) => chk('especialidades', k, e.nombre)).join('')}</div></div>${campoTipo}
+  abrirHoja(`${cab('Bombero de otra compañía')}<p class="suave">Es alguien que no está en tu nómina y duerme aquí solo la noche del ${R.fechaLarga(f).replace(', ', ' ')}. Ocupa una cama y puede conducir, pero no queda a cargo ni cuenta en la asistencia.</p><form data-f="externo" data-v="${f}"><label>Nombre<input name="nombre" maxlength="100" required></label>
+    <div class="dos"><label>Compañía<input name="compania" maxlength="60" required></label><label>Cuerpo<input name="cuerpo" maxlength="60" required></label><label>Sexo<select name="sexo" required><option value="M" ${sexo === 'M' ? 'selected' : ''}>Hombre</option><option value="F" ${sexo === 'F' ? 'selected' : ''}>Mujer</option></select></label><label>Calidad<select name="calidad">${R.CALIDADES.map((x) => `<option>${x}</option>`).join('')}</select></label></div>
+    <div class="campo" role="group" aria-label="Unidades que conduce">Conductor de<div class="ops">${S.cfg.unidades.map((u) => chk('unidades', u, u)).join('')}</div></div><div class="campo" role="group" aria-label="Especialidades">Especialidades<div class="ops">${Object.entries(R.ESPECIALIDADES).map(([k, e]) => chk('especialidades', k, e.nombre)).join('')}</div></div>${campoTipo(false)}
     <p class="error" role="alert"></p><button class="p">Agregar</button></form>`);
 }
 
 // ---- Despachos ----
-const filaDesp = (d, venc) => `<li><div><b>${fechaCorta(d.fecha).slice(0, 5)}</b> <span class="mono">${d.hora}</span> ${esc(d.clave)} · ${esc(d.unidad)} <span class="et ${d.estado === 'Enviado' ? 'v' : venc ? 'r' : ''}">${venc ? 'Vencido' : d.estado}</span><br><span class="suave">${esc(d.direccion)} · OBAC ${esc(d.obacNombre)} · ${plural(d.cantidad, 'bombero')}</span><div class="fila chicos">${d.estado === 'Borrador' ? `<button class="mini p" data-a="da-enviar" data-v="${d.id}">Marcar enviado</button>` : ''}<button class="mini" data-a="da-editar" data-v="${d.id}">Editar</button><button class="mini peligro" data-a="da-borrar" data-v="${d.id}">Eliminar</button></div></div></li>`;
+const filaDesp = (d, venc) => `<li class="con">${avatar(S.bomberos.find((b) => b.id === d.obacId) || { nombre: d.obacNombre })}<div><b>${fechaCorta(d.fecha).slice(0, 5)}</b> <span class="mono">${d.hora}</span> ${esc(d.clave)} · ${esc(d.unidad)} <span class="et ${d.estado === 'Enviado' ? 'v' : venc ? 'r' : ''}">${venc ? 'Vencido' : d.estado}</span><br><span class="suave">${esc(d.direccion)} · OBAC ${esc(d.obacNombre)} · ${plural(d.cantidad, 'bombero')}</span><div class="fila chicos">${d.estado === 'Borrador' ? `<button class="mini p" data-a="da-enviar" data-v="${d.id}">Marcar enviado</button>` : ''}<button class="mini" data-a="da-editar" data-v="${d.id}">Editar</button><button class="mini peligro" data-a="da-borrar" data-v="${d.id}">Eliminar</button></div></div></li>`;
 function panelDespachos() {
   const v = vencidos(), ids = new Set(v.map((d) => d.id)), l = S.despMes && S.despMes.filter((d) => !ids.has(d.id)).sort((a, b) => b.fecha.localeCompare(a.fecha) || porHora(b, a));
   return `<div class="fila entre"><h1>Despachos</h1><button class="mini p" data-a="da-nuevo">Agregar</button></div>${v.length ? `<section class="bloque"><h2>Vencidos (${v.length})</h2><p class="suave">Borradores con más de ${S.cfg.plazoBorradorH} horas sin enviar, de cualquier mes.</p><ul class="dota">${v.map((d) => filaDesp(d, true)).join('')}</ul></section>` : ''}
@@ -601,8 +628,8 @@ function panelEstadisticas() {
     <div class="cajas claras"><div><b>${e.promedio.toLocaleString('es-CL', { maximumFractionDigits: 1 })}</b><span>bomberos por noche, en ${e.pasadas} hechas</span></div><div><b>${e.con}</b><span>noches con Cuartelero</span></div><div><b>${e.dias.length - e.con}</b><span>noches sin Cuartelero</span></div></div>
     <section class="bloque"><h2>Camas ocupadas por noche</h2><div class="graf" style="--n:${e.dias.length}"><span class="tope">${tot} camas</span>${e.dias.map((d) => { const t = `${fechaCorta(d.f).slice(0, 5)}: ${d.ocupadas} de ${tot}${d.cuartelero ? ', con Cuartelero' : ''}`; return `<button class="col ${d.f >= hoy ? 'fut' : ''}" data-a="noche" data-v="${d.f}" data-t="${t}" title="${t}" aria-label="${t}"><i style="height:${Math.min(100, d.ocupadas / tot * 100)}%"></i></button>`; }).join('')}</div>
       <div class="eje" style="--n:${e.dias.length}" aria-hidden="true">${e.dias.map((d, i) => `<span>${i === 0 || (i + 1) % 5 === 0 ? i + 1 : ''}</span>`).join('')}</div><p class="ley"><span><i class="mu"></i>Hecha</span><span><i class="mu fut"></i>Por venir</span><span>Toca una barra para abrir la noche</span></p></section>
-    <section class="bloque"><h2>Cumplimiento de la obligación</h2>${e.cumplimiento.length ? `<p class="suave">${listos} de ${e.cumplimiento.length} ya cumplieron. Solo Activos con obligación.</p><ul class="dota">${e.cumplimiento.map((x) => `<li class="cump"><div><b>${esc(R.nombreCorto(x.b.nombre))}</b><div class="tramos">${Array.from({ length: x.b.obligacion }, (_, i) => `<i class="${i < x.hechas ? 'h' : i < x.anotadas ? 'r' : ''}"></i>`).join('')}</div></div><span>${x.hechas >= x.b.obligacion ? '<span class="et v">Cumplido</span>' : ''}<b class="mono">${x.hechas}/${x.b.obligacion}</b></span></li>`).join('')}</ul><p class="ley"><span><i class="mu h"></i>Hecha</span><span><i class="mu r"></i>Reservada</span><span><i class="mu v"></i>Falta</span></p>` : '<p class="suave">No hay Activos con obligación.</p>'}</section>
-    <section class="bloque"><h2>Iniciales y Postulantes (${form.length})</h2>${form.length ? `<ul class="dota">${form.map((b) => `<li><b>${esc(b.nombre)}</b><span class="et">${b.calidad}</span></li>`).join('')}</ul>` : '<p class="suave">No hay.</p>'}</section>`;
+    <section class="bloque"><h2>Cumplimiento de la obligación</h2>${e.cumplimiento.length ? `<p class="suave">${listos} de ${e.cumplimiento.length} ya cumplieron. Solo Activos con obligación.</p><ul class="dota">${e.cumplimiento.map((x) => `<li class="cump con">${avatar(x.b)}<div><b>${esc(R.nombreCorto(x.b.nombre))}</b><div class="tramos">${Array.from({ length: x.b.obligacion }, (_, i) => `<i class="${i < x.hechas ? 'h' : i < x.anotadas ? 'r' : ''}"></i>`).join('')}</div></div><span>${x.hechas >= x.b.obligacion ? '<span class="et v">Cumplido</span>' : ''}<b class="mono">${x.hechas}/${x.b.obligacion}</b></span></li>`).join('')}</ul><p class="ley"><span><i class="mu h"></i>Hecha</span><span><i class="mu r"></i>Reservada</span><span><i class="mu v"></i>Falta</span></p>` : '<p class="suave">No hay Activos con obligación.</p>'}</section>
+    <section class="bloque"><h2>Iniciales y Postulantes (${form.length})</h2>${form.length ? `<ul class="dota">${form.map((b) => `<li class="con medio">${avatar(b)}<div><b>${esc(R.nombreCorto(b.nombre))}</b></div><span class="et">${b.calidad}</span></li>`).join('')}</ul>` : '<p class="suave">No hay.</p>'}</section>`;
 }
 function csv() {
   const e = R.estadisticas(S.noches, S.bomberos, S.mes, R.ahora().fecha), q = (v) => `"${String(v).replace(/"/g, '""').replace(/^[=+@-]/, "'$&")}"`, F = [];
@@ -633,11 +660,11 @@ function listaBitacora() {
 
 const FORM_A = {
   async quitar(d, v) { const { f, id, n, b } = enNoche(v), m = d.get('motivo').trim(); if (m.length < 3) throw new D.Aviso('Escribe el motivo.'); await D.cambiarNoche(f, 'cancelacion', `${b.nombre}. Motivo: ${m}`, (x) => { if (!x.gente[id]) throw new D.Aviso('Ya no está anotado esa noche.'); return R.sinPersona(x, id, m, b.nombre); }); hojaNoche(f); avisar('Quitado de la noche.'); },
-  async anotar(d, v) { const [f, id] = v.split('|'), b = buscarB(id), tipo = d.get('tipo'), h = d.get('hora') || ''; if (tipo === 'Parcial' && !h) throw new D.Aviso('Indica la hora de retiro.');
-    await D.cambiarNoche(f, 'reserva_creada_admin', b.nombre + (tipo === 'Parcial' ? `, parcial hasta ${h}` : ''), (n) => { if (n.gente[id]) throw new D.Aviso('Ya está anotado esa noche.'); return R.conReserva(n, b, tipo, h); }); hojaNoche(f); avisar('Bombero anotado.'); },
+  async anotar(d, v) { const [f, id] = v.split('|'), b = buscarB(id), tipo = d.get('tipo'), h = horaRetiro(d); if (tipo === 'Parcial' && !R.retiroValido(h)) throw new D.Aviso('Elige a qué hora se retira.');
+    await D.cambiarNoche(f, 'reserva_creada_admin', b.nombre + (tipo === 'Parcial' ? `, se retira a las ${h}` : ''), (n) => { if (n.gente[id]) throw new D.Aviso('Ya está anotado esa noche.'); return R.conReserva(n, b, tipo, h); }); hojaNoche(f); avisar('Bombero anotado.'); },
   async externo(d, f) {
-    const unidades = d.getAll('unidades'), e = { nombre: d.get('nombre').trim(), compania: d.get('compania').trim(), cuerpo: d.get('cuerpo').trim(), sexo: d.get('sexo'), calidad: d.get('calidad'), conductor: unidades.length > 0, unidades, especialidades: d.getAll('especialidades') }, tipo = d.get('tipo'), h = d.get('hora') || '';
-    const mal = R.validarExterno(e, S.cfg) || (tipo === 'Parcial' && !h ? 'Indica la hora de retiro.' : ''); if (mal) throw new D.Aviso(mal); const id = D.idExterno();
+    const unidades = d.getAll('unidades'), e = { nombre: d.get('nombre').trim(), compania: d.get('compania').trim(), cuerpo: d.get('cuerpo').trim(), sexo: d.get('sexo'), calidad: d.get('calidad'), conductor: unidades.length > 0, unidades, especialidades: d.getAll('especialidades') }, tipo = d.get('tipo'), h = horaRetiro(d);
+    const mal = R.validarExterno(e, S.cfg) || (tipo === 'Parcial' && !R.retiroValido(h) ? 'Elige a qué hora se retira.' : ''); if (mal) throw new D.Aviso(mal); const id = D.idExterno();
     await D.cambiarNoche(f, 'alta_externo', `${e.nombre}, ${e.compania}, ${e.cuerpo}`, (n) => { if (R.sinCama(n, e.sexo, S.cfg)) throw new D.Aviso(`No quedan camas de ${e.sexo === 'M' ? 'hombres' : 'mujeres'} esa noche.`); return R.conExterno(n, id, e, tipo, h); }); hojaNoche(f); avisar('Externo agregado.');
   },
   async 'desp-a'(d, id) {
@@ -648,13 +675,14 @@ const FORM_A = {
 };
 const ACC_A = {
   async 'sin-foto'(id) { await D.quitarFoto(buscarB(id)); hojaFicha(buscarB(id)); avisar('Foto quitada.'); },
-  noche: (f) => hojaNoche(f), hoy: () => irDia(R.ahora().fecha), puesto: hojaPuesto, anotar: (f) => hojaAnotar(f), 'anotar-a': hojaAnotarA, externo: (f) => hojaExterno(f), csv,
+  noche: (f) => hojaNoche(f), hoy: () => irDia(R.ahora().fecha), puesto: hojaPuesto, anotar: hojaAnotar, 'anotar-a': hojaAnotarA, externo: hojaExterno, csv,
+  'ver-fiesta'(k) { S.fiesta = (S.fiesta || 0) + 1; festejar(k, S.fiesta % 2 ? S.cfg.grupoAlto : S.cfg.grupoBajo, S.fiesta); },
   async cuart(f) { const pon = !nocheDe(f).cuartelero; await D.cambiarNoche(f, 'cuartelero', pon ? 'Presente' : 'Ausente', (n) => ({ ...n, cuartelero: pon })); avisar(`${fechaCorta(f).slice(0, 5)}: ${pon ? 'con' : 'sin'} Cuartelero.`); },
   async liberar(v) { const [f, u] = v.split('|'), n = nocheDe(f), de = $hoja.open; await D.cambiarNoche(f, 'liberar_unidad', `${u}, ${nombreDe(n.unidades[u], n)}`, (x) => { const { [u]: _, ...r } = x.unidades; return { ...x, unidades: r }; }); if (de) hojaNoche(f); avisar(`${u} liberada.`); },
   async 'unidad-a'(v) { const [f, id, u] = v.split('|'); await D.cambiarNoche(f, 'unidad_confirmada_admin', `${u}, ${nombreDe(id, nocheDe(f))}`, (n) => { if (!n.gente[id]) throw new D.Aviso('Ya no está anotado esa noche.'); if (n.unidades[u]) throw new D.Aviso('Esa unidad ya tiene conductor.'); return { ...n, unidades: { ...n.unidades, [u]: id }, aCargoManual: n.aCargoManual === id ? null : n.aCargoManual }; }); hojaNoche(f); avisar(`${u} en servicio.`); },
   'da-nuevo': () => hojaDespA(), 'da-editar': (id) => hojaDespA(despA(id)), async 'da-enviar'(id) { await D.enviarDespachoAdmin(despA(id)); avisar('Marcado como enviado.'); },
   'da-borrar': (id) => { const d = despA(id); hojaConfirmar('Eliminar llamado', `${fechaCorta(d.fecha)} ${d.hora}, ${esc(d.clave)}, ${esc(d.direccion)}. No se puede deshacer.`, 'da-borrar-si', id, 'Eliminar'); }, async 'da-borrar-si'(id) { await D.eliminarDespachoAdmin(despA(id)); cerrarHoja(); avisar('Llamado eliminado.'); },
-  vista: (v) => { S.vista = v; pintar(); }, async respaldo() { descargar(await D.respaldo(), `Respaldo guardia nocturna ${R.ahora().fecha}.json`, 'application/json'); avisar('Respaldo descargado.'); }
+  vista: (v) => { S.vista = v; pintar(); }
 };
 
 // ---------- Acciones ----------
@@ -716,6 +744,7 @@ const ACC = {
 function mostrarError(e, zona) { if (!(e instanceof D.Aviso) && !ERRORES[e?.code]) console.error(e); const p = zona && $('.error[role=alert]:last-of-type', zona); if (p) p.textContent = errTexto(e); else avisar(errTexto(e)); }
 addEventListener('click', async (ev) => {
   if (ev.target === $hoja) return cerrarHoja();
+  if (ev.target.id === 'dia-r') { try { ev.target.showPicker(); } catch { /* el navegador lo abre solo */ } }
   const b = ev.target.closest('[data-a]'); if (!b || b.disabled) return;
   b.disabled = true;
   try { await ACC[b.dataset.a](b.dataset.v); } catch (e) { mostrarError(e, $hoja.contains(b) ? $hoja : null); } finally { b.disabled = false; }
@@ -730,9 +759,8 @@ addEventListener('input', (ev) => { if (ev.target.id === 'buscar') { S.buscar = 
   if (ev.target.id === 'filtro-r') { const q = R.normal(ev.target.value); document.querySelectorAll('#cand li').forEach((l) => { l.hidden = !l.dataset.n.includes(q); }); } });
 addEventListener('change', async (ev) => {
   const t = ev.target;
-  if (t.name === 'tipo' && t.type === 'radio') { const p = t.value === 'Parcial'; $('#retiro').hidden = !p; $('#retiro input').required = p; }
+  if (['tipo', 'rh', 'rm'].includes(t.name) && t.type === 'radio') verRetiro(t.form);
   if (t.id === 'dia-r' && t.value) irDia(t.value);
-  if (t.id === 'jefe') cambiarJefe(t.dataset.f, t.value).catch((e) => mostrarError(e, $hoja));
   if (t.id === 'ver') { S.ver = t.value; pintarLista(); }
   if (t.id === 'excel' && t.files[0]) { $('#previa').innerHTML = ''; $('.error', $hoja).textContent = ''; try { await leerExcel(t.files[0]); } catch (e) { mostrarError(e, $hoja); } }
   if (t.dataset.fotode && t.files[0]) { const id = t.dataset.fotode; t.disabled = true; try { await D.guardarFoto(buscarB(id), await retrato(t.files[0])); hojaFicha(buscarB(id)); avisar('Foto guardada.'); } catch (e) { t.disabled = false; mostrarError(e, $hoja); } }

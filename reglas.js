@@ -11,7 +11,7 @@ export const ESPECIALIDADES = {
   A: { nombre: 'Rescate Agreste', sigla: 'A', color: '#5F6B1E' },
   RIT: { nombre: 'RIT', sigla: 'RIT', color: '#C4392E' }
 };
-const TECNICO = { nombre: 'Técnico (R + U + C)', sigla: 'T', color: '#0E7EA3' };
+const TECNICO = { nombre: 'Técnico', sigla: 'T', color: '#0E7EA3' };
 // De mayor a menor jerarquía. Solo un Operativo puede quedar a cargo; Inicial y Postulante comparten el tope por noche.
 export const CALIDADES = ['Operativo', 'Inicial', 'Postulante'];
 const enFormacion = (b) => b.calidad !== 'Operativo';
@@ -152,6 +152,9 @@ export function sinCupo(n, b, c, sale = null) {
   if (enFormacion(b) && cuenta(n.iniciales) >= c.maxIniciales) return 'Ya se completó el cupo de Iniciales y Postulantes esa noche.';
   return '';
 }
+// Quien no se queda toda la noche se retira entre las 00:00 y la hora en que se levanta la guardia.
+export const LEVANTE = '09:00';
+export const retiroValido = (h) => /^0\d:[0-5]\d$/.test(h) && h <= LEVANTE;
 export function noPuedeReservar(n, b, c, hoy) {
   if (n.fecha < hoy) return 'Ese día ya pasó.';
   if (n.gente[b.id]) return 'Ya estás anotado esa noche.';
@@ -171,8 +174,8 @@ const porMando = (a, b) => rangoCalidad(a) - rangoCalidad(b) || rangoCargo(a) - 
 export function dotacion(n, bomberos) {
   const l = Object.keys(n.gente).map((id) => (n.gente[id].ext ? { ...n.gente[id].ext, id, registro: 1e8, cargo: '', r: n.gente[id] } : { ...(bomberos.find((b) => b.id === id) || { id, nombre: 'Bombero eliminado', registro: 1e9, cargo: '', calidad: '', unidades: [], especialidades: [] }), r: n.gente[id] })).sort((a, b) => !!a.r.ext - !!b.r.ext || porMando(a, b)); // orden de mando: decide quién queda a cargo
   const libres = l.filter((b) => b.registro < 1e8 && b.calidad === 'Operativo' && !tieneUnidad(n, b.id));
-  const jefe = libres.find((b) => b.id === n.aCargoManual) || libres[0] || null;
-  return { jefe, libres, lista: [...l].sort(porAntiguedad) }; // el listado se muestra por antigüedad
+  const jefe = libres[0] || null;
+  return { jefe, lista: [...l].sort((a, b) => (b === jefe) - (a === jefe) || porAntiguedad(a, b)) }; // primero quien está a cargo; después, por antigüedad
 }
 
 // ---- Cambios del Administrador ----
