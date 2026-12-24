@@ -384,15 +384,15 @@ function noPodre(hoy) {
 }
 // Estado de unidades en una línea: igual en todas las pantallas del bombero.
 const estadoUnidades = (n) => `<div class="unidades"><h3>Estado de unidades</h3><div class="carros">${S.cfg.unidades.map((u) => `<span class="carro ${R.enServicio(n, u) ? 'on' : ''}"><b>${esc(u)}</b><em>${sello(n, u)}</em></span>`).join('')}</div></div>`;
-// Toda la noche, o hasta qué hora se queda (00:00 a 09:00, tocando la hora y los minutos).
-const campoTipo = (yo) => `<div class="ops dos-op"><label class="op"><input type="radio" name="tipo" value="Completa" checked>${yo ? 'Me quedo' : 'Se queda'} toda la noche</label><label class="op"><input type="radio" name="tipo" value="Parcial">${yo ? 'Me retiro' : 'Se retira'} antes</label></div>
-  <fieldset id="retiro" class="retiro" hidden><legend>¿A qué hora ${yo ? 'te retiras' : 'se retira'}?</legend><div class="horas">${Array.from({ length: 10 }, (_, h) => `<label><input type="radio" name="rh" value="0${h}"><span>${h}</span></label>`).join('')}</div>
+// Toda la noche, o hasta qué hora se queda, dentro del horario de esa guardia (R.horario).
+const campoTipo = (yo, f) => `<div class="ops dos-op"><label class="op"><input type="radio" name="tipo" value="Completa" checked>${yo ? 'Me quedo' : 'Se queda'} toda la noche</label><label class="op"><input type="radio" name="tipo" value="Parcial">${yo ? 'Me retiro' : 'Se retira'} antes</label></div>
+  <fieldset id="retiro" class="retiro" hidden><legend>¿A qué hora ${yo ? 'te retiras' : 'se retira'}?</legend><div class="horas">${Array.from({ length: R.horario(f).hasta - R.horario(f).desde + 1 }, (_, i) => i + R.horario(f).desde).map((h) => `<label><input type="radio" name="rh" value="${String(h).padStart(2, '0')}"><span>${h}</span></label>`).join('')}</div>
   <div class="horas min">${['00', '15', '30', '45'].map((m) => `<label><input type="radio" name="rm" value="${m}" ${m === '00' ? 'checked' : ''}><span>:${m}</span></label>`).join('')}</div><p class="sale" aria-live="polite">Elige la hora</p></fieldset>`;
 const horaRetiro = (d) => (d.get('tipo') !== 'Parcial' ? '' : `${d.get('rh') || '--'}:${d.get('rm') || '00'}`);
 function verRetiro(f) {
-  const p = f.elements.tipo.value === 'Parcial', h = f.elements.rh.value; $('#retiro', f).hidden = !p;
-  if (h === '09') f.elements.rm.value = '00';
-  f.querySelectorAll('[name=rm]').forEach((x) => { x.disabled = h === '09' && x.value !== '00'; });
+  const p = f.elements.tipo.value === 'Parcial', h = f.elements.rh.value, fin = h === [...f.elements.rh].at(-1).value; $('#retiro', f).hidden = !p;
+  if (fin) f.elements.rm.value = '00';
+  f.querySelectorAll('[name=rm]').forEach((x) => { x.disabled = fin && x.value !== '00'; });
   const e = $('.error', f); if (e) e.textContent = '';
   $('.sale', f).textContent = h ? `Retiro a las ${h}:${f.elements.rm.value}` : 'Elige la hora';
 }
@@ -459,7 +459,7 @@ function hojaDia(f, repintar = false) {
   if (repintar) $hoja.scrollTop = alto;
 }
 function hojaReservar(f) {
-  abrirHoja(`<div class="fila entre dia-cab"><h2 class="mes">${R.fechaLarga(f).replace(', ', ' ')}</h2><button class="mini" data-a="cerrar">Cerrar</button></div>${estadoUnidades(nocheDe(f))}<form data-f="reservar" data-v="${f}">${campoTipo(true)}
+  abrirHoja(`<div class="fila entre dia-cab"><h2 class="mes">${R.fechaLarga(f).replace(', ', ' ')}</h2><button class="mini" data-a="cerrar">Cerrar</button></div>${estadoUnidades(nocheDe(f))}<form data-f="reservar" data-v="${f}">${campoTipo(true, f)}
     <p class="suave">Después de reservar no podrás borrarte. Si no puedes asistir, tendrás que conseguir reemplazo.</p><p class="error" role="alert"></p><button class="p">Reservar cama</button></form>`);
 }
 function hojaBuscar(f) {
@@ -592,14 +592,14 @@ function hojaAnotar(v) {
 }
 function hojaAnotarA(v) {
   const [f, id] = v.split('|'), b = buscarB(id), n = nocheDe(f), av = [R.sinCupo(n, b, S.cfg), n.salio[id]?.estado === 'Reemplazada' ? 'Esa noche consiguió un reemplazo.' : ''].filter(Boolean);
-  abrirHoja(`<div class="fila entre"><div class="quien">${avatar(b, 'gr')}<b>${esc(b.nombre)}</b></div><button class="mini" data-a="cerrar">Cerrar</button></div><p class="suave">${R.fechaLarga(f).replace(', ', ' ')}</p>${av.map((x) => `<p class="ojo">${x} Puedes anotarlo igual.</p>`).join('')}<form data-f="anotar" data-v="${esc(v)}">${campoTipo(false)}<p class="error" role="alert"></p><div class="fila"><button class="p">Anotar</button><button type="button" data-a="anotar" data-v="${f}|${b.sexo}">Volver</button></div></form>`);
+  abrirHoja(`<div class="fila entre"><div class="quien">${avatar(b, 'gr')}<b>${esc(b.nombre)}</b></div><button class="mini" data-a="cerrar">Cerrar</button></div><p class="suave">${R.fechaLarga(f).replace(', ', ' ')}</p>${av.map((x) => `<p class="ojo">${x} Puedes anotarlo igual.</p>`).join('')}<form data-f="anotar" data-v="${esc(v)}">${campoTipo(false, f)}<p class="error" role="alert"></p><div class="fila"><button class="p">Anotar</button><button type="button" data-a="anotar" data-v="${f}|${b.sexo}">Volver</button></div></form>`);
 }
 function hojaExterno(v) {
   const [f, sexo] = v.split('|');
   const chk = (n, x, t) => `<label class="op"><input type="checkbox" name="${n}" value="${esc(x)}">${esc(t)}</label>`;
   abrirHoja(`${cab('Bombero de otra compañía')}<p class="suave">Es alguien que no está en tu nómina y duerme aquí solo la noche del ${R.fechaLarga(f).replace(', ', ' ')}. Ocupa una cama y puede conducir, pero no queda a cargo ni cuenta en la asistencia.</p><form data-f="externo" data-v="${f}"><label>Nombre<input name="nombre" maxlength="100" required></label>
     <div class="dos"><label>Compañía<input name="compania" maxlength="60" required></label><label>Cuerpo<input name="cuerpo" maxlength="60" required></label><label>Sexo<select name="sexo" required><option value="M" ${sexo === 'M' ? 'selected' : ''}>Hombre</option><option value="F" ${sexo === 'F' ? 'selected' : ''}>Mujer</option></select></label><label>Calidad<select name="calidad">${R.CALIDADES.map((x) => `<option>${x}</option>`).join('')}</select></label></div>
-    <div class="campo" role="group" aria-label="Unidades que conduce">Conductor de<div class="ops">${S.cfg.unidades.map((u) => chk('unidades', u, u)).join('')}</div></div><div class="campo" role="group" aria-label="Especialidades">Especialidades<div class="ops">${Object.entries(R.ESPECIALIDADES).map(([k, e]) => chk('especialidades', k, e.nombre)).join('')}</div></div>${campoTipo(false)}
+    <div class="campo" role="group" aria-label="Unidades que conduce">Conductor de<div class="ops">${S.cfg.unidades.map((u) => chk('unidades', u, u)).join('')}</div></div><div class="campo" role="group" aria-label="Especialidades">Especialidades<div class="ops">${Object.entries(R.ESPECIALIDADES).map(([k, e]) => chk('especialidades', k, e.nombre)).join('')}</div></div>${campoTipo(false, f)}
     <p class="error" role="alert"></p><button class="p">Agregar</button></form>`);
 }
 
@@ -660,11 +660,11 @@ function listaBitacora() {
 
 const FORM_A = {
   async quitar(d, v) { const { f, id, n, b } = enNoche(v), m = d.get('motivo').trim(); if (m.length < 3) throw new D.Aviso('Escribe el motivo.'); await D.cambiarNoche(f, 'cancelacion', `${b.nombre}. Motivo: ${m}`, (x) => { if (!x.gente[id]) throw new D.Aviso('Ya no está anotado esa noche.'); return R.sinPersona(x, id, m, b.nombre); }); hojaNoche(f); avisar('Quitado de la noche.'); },
-  async anotar(d, v) { const [f, id] = v.split('|'), b = buscarB(id), tipo = d.get('tipo'), h = horaRetiro(d); if (tipo === 'Parcial' && !R.retiroValido(h)) throw new D.Aviso('Elige a qué hora se retira.');
+  async anotar(d, v) { const [f, id] = v.split('|'), b = buscarB(id), tipo = d.get('tipo'), h = horaRetiro(d); if (tipo === 'Parcial' && !R.retiroValido(h, f)) throw new D.Aviso('Elige a qué hora se retira.');
     await D.cambiarNoche(f, 'reserva_creada_admin', b.nombre + (tipo === 'Parcial' ? `, se retira a las ${h}` : ''), (n) => { if (n.gente[id]) throw new D.Aviso('Ya está anotado esa noche.'); return R.conReserva(n, b, tipo, h); }); hojaNoche(f); avisar('Bombero anotado.'); },
   async externo(d, f) {
     const unidades = d.getAll('unidades'), e = { nombre: d.get('nombre').trim(), compania: d.get('compania').trim(), cuerpo: d.get('cuerpo').trim(), sexo: d.get('sexo'), calidad: d.get('calidad'), conductor: unidades.length > 0, unidades, especialidades: d.getAll('especialidades') }, tipo = d.get('tipo'), h = horaRetiro(d);
-    const mal = R.validarExterno(e, S.cfg) || (tipo === 'Parcial' && !R.retiroValido(h) ? 'Elige a qué hora se retira.' : ''); if (mal) throw new D.Aviso(mal); const id = D.idExterno();
+    const mal = R.validarExterno(e, S.cfg) || (tipo === 'Parcial' && !R.retiroValido(h, f) ? 'Elige a qué hora se retira.' : ''); if (mal) throw new D.Aviso(mal); const id = D.idExterno();
     await D.cambiarNoche(f, 'alta_externo', `${e.nombre}, ${e.compania}, ${e.cuerpo}`, (n) => { if (R.sinCama(n, e.sexo, S.cfg)) throw new D.Aviso(`No quedan camas de ${e.sexo === 'M' ? 'hombres' : 'mujeres'} esa noche.`); return R.conExterno(n, id, e, tipo, h); }); hojaNoche(f); avisar('Externo agregado.');
   },
   async 'desp-a'(d, id) {

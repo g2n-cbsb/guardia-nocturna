@@ -38,7 +38,8 @@ Reemplaza a asistenciag2n.netlify.app: reservas de cama, dotación, conductores,
 - El aviso rojo "Riesgo alto" se eliminó a pedido del usuario; el avance del mes muestra hechas, reservadas y por reservar.
 - Al cumplir la obligación o llegar a Guardián aparece un festejo con emojis, una vez por mes y por teléfono, de 5,5 segundos. Se quitaron las franjas fijas.
 - El listado de la noche muestra primero a quien está a cargo y luego por antigüedad (número de registro). Quién queda a cargo se decide por mando.
-- Retiro anticipado: entre 00:00 y 09:00 (`LEVANTE` en `reglas.js`), solo lo controla la app. En pantalla dice "Se retira a las…"; en los datos sigue siendo `tipo: Parcial`.
+- Horario de la guardia (`horario` en `reglas.js`), según la noche en que empieza: domingo a jueves de 00:00 a 09:00; viernes y sábado de 01:00 a 10:00. El retiro anticipado se elige dentro de ese rango; solo lo controla la app.
+- Bombero a cargo: un oficial va antes que un bombero más antiguo (confirmado el 23-12-2026). En pantalla dice "Se retira a las…"; en los datos sigue siendo `tipo: Parcial`.
 - Guardián Permanente: el mensaje informa el beneficio de cuota de guardián (`CUOTA_GUARDIAN` en `app.js`).
 - Fotos: `fotos/{bomberoId}`, 320 px; las sube solo el Administrador desde la ficha y las ve cualquiera con acceso. `bomberos.foto` guarda la versión. No van en el respaldo.
 - Diseño: barra azul marino con línea roja, calendario con el formato de la app anterior, y nombre corto ("Bastian GALAZ R.") en la barra y en Bombero a cargo.
@@ -87,6 +88,7 @@ Reemplaza a asistenciag2n.netlify.app: reservas de cama, dotación, conductores,
 | 2026-12-23 | Fotos, festejo, nueva ficha de la noche y cuadro "¿No podrás asistir?". **Reglas nuevas** (fotos). |
 | 2026-12-23 | Vista Bombero más compacta: sin línea roja ni camas en el calendario; despachos dentro de la ficha de la noche; reemplazos solo bajo el calendario; "Conductor" solo a quien puso una unidad en servicio. |
 | 2026-12-23 | Selector de hora de retiro, solicitud de reemplazo por fechas, panel compacto con fotos, tablero de camas y vista previa de mensajes. |
+| 2026-12-23 | Hora de retiro según el horario de cada noche. |
 
 ## 7. Pendientes
 - Probar la fase 2 en el proyecto real con bomberos inventados.

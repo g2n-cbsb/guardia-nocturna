@@ -152,9 +152,13 @@ export function sinCupo(n, b, c, sale = null) {
   if (enFormacion(b) && cuenta(n.iniciales) >= c.maxIniciales) return 'Ya se completó el cupo de Iniciales y Postulantes esa noche.';
   return '';
 }
-// Quien no se queda toda la noche se retira entre las 00:00 y la hora en que se levanta la guardia.
-export const LEVANTE = '09:00';
-export const retiroValido = (h) => /^0\d:[0-5]\d$/.test(h) && h <= LEVANTE;
+// Horario de la guardia según la noche en que empieza: domingo a jueves de 00:00 a 09:00; viernes y sábado de 01:00 a 10:00.
+// Quien no se queda toda la noche se retira dentro de ese rango.
+export const horario = (fecha) => ([5, 6].includes(new Date(fecha + 'T12:00:00Z').getUTCDay()) ? { desde: 1, hasta: 10 } : { desde: 0, hasta: 9 });
+export function retiroValido(h, fecha) {
+  const { desde, hasta } = horario(fecha), p = (n) => String(n).padStart(2, '0') + ':00';
+  return /^[01]\d:[0-5]\d$/.test(h) && h >= p(desde) && h <= p(hasta);
+}
 export function noPuedeReservar(n, b, c, hoy) {
   if (n.fecha < hoy) return 'Ese día ya pasó.';
   if (n.gente[b.id]) return 'Ya estás anotado esa noche.';
