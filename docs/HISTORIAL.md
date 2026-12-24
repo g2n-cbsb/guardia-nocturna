@@ -32,6 +32,12 @@ Reemplaza a asistenciag2n.netlify.app: reservas de cama, dotación, conductores,
 - Bitácora: a los eventos de la especificación se sumaron los de nómina, claves, configuración y administradores.
 
 **Noches (fase 2)**
+- **Fechas (decidido por el usuario el 24-12-2026). Ante cualquier duda de fechas, preguntarle antes de programar.**
+  - El calendario muestra el día en que la persona se anota. Para todo conteo (avance del bombero, mensajes, Guardián Permanente, Estadísticas e informes) vale la fecha real, el día siguiente: la guardia del 24 cuenta como 25, y la del 31 de enero cuenta para febrero.
+  - Una guardia queda hecha a las 00:00 del día siguiente al que se anotó.
+  - De madrugada la app sigue mostrando la guardia en curso, hasta que termina (09:00 o 10:00).
+  - Un despacho lleva en el informe la fecha en que ocurrió: a las 23:50 del 24, fecha 24; a las 02:10, fecha 25.
+  - El horario de 01:00 a 10:00 es de las guardias marcadas viernes y sábado en el calendario.
 - La fecha es la del día en que empieza la guardia, guardada como texto. La hora es siempre la de Chile, aunque el teléfono tenga otra zona.
 - Cada noche es **un solo documento** (`noches/{fecha}`) con todos los anotados. Reemplaza a la colección `reservas` de la especificación: así una reserva y su cupo se graban juntos y dos personas no pueden tomar la última cama. El historial queda en la bitácora.
 - Cuenta mensual: "hechas" son las noches ya pasadas; "por anotar" es la obligación menos todas las anotadas del mes.
@@ -94,11 +100,11 @@ Reemplaza a asistenciag2n.netlify.app: reservas de cama, dotación, conductores,
 | 2026-12-23 | Cargar claves desde Excel (Bomberos → Cargar claves). El archivo no sale del equipo y no se guarda. |
 | 2026-12-24 | Un conductor para ambas unidades. **Reglas nuevas.** Resumen: unidades solo para ver y camas en una franja. |
 | 2026-12-24 | Fase 4: informes mensual y por fechas. |
+| 2026-12-24 | Una sola regla de fechas en toda la app: se cuenta con el día siguiente. |
 
 ## 7. Pendientes
 - Probar la fase 2 en el proyecto real con bomberos inventados.
 - Confirmar la ubicación de Firestore.
 - Informes: comparar con un informe real anterior y ajustar el formato. Falta el texto de introducción (Orden del Día N°062/2025).
-- **Por decidir:** la noche del último día del mes cuenta para ese mes en el avance del bombero y en Estadísticas (fecha de inicio), pero para el mes siguiente en el informe (fecha del día siguiente).
 - Informes, reglas: firma quien tenga el cargo Teniente 3° en la nómina; la imagen solo se usa si es de esa persona. "R" marca tanto a quien cubrió un reemplazo como a quien se le cuenta la noche hecha por otro ya anotado. Solo cuentan noches terminadas.
 - Puesta en marcha: se parte en limpio el 1 de enero de 2027, sin migrar historial (decidido el 23-12-2026). Diciembre se cierra en la app anterior.

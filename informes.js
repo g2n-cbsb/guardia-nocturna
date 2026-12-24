@@ -1,7 +1,7 @@
 // Informes en PDF y Excel. Los datos se calculan en funciones puras; los documentos se arman aparte.
 // La guardia se anota el día en que empieza, pero en el informe figura con el día siguiente:
 // el día 1 del informe es la última noche del mes anterior.
-import { masDias, diasDelMes, CARGOS, normal, nombreCorto } from './reglas.js';
+import { masDias, fechaDespacho, diasDelMes, CARGOS, normal, nombreCorto } from './reglas.js';
 
 export const rangoMes = (mes) => ({ desde: `${mes}-01`, hasta: `${mes}-${String(diasDelMes(mes)).padStart(2, '0')}` });
 export const nochesDe = ({ desde, hasta }) => ({ desde: masDias(desde, -1), hasta: masDias(hasta, -1) });
@@ -27,11 +27,12 @@ export function asistencia(noches, bomberos, dias, cfg, hoy) {
     conductores: filas.map((f) => f.b).filter((b) => b.conductor && b.unidades.some((u) => cfg.unidades.includes(u))).map(conduce), guardianes: filas.filter((f) => f.total >= cfg.umbralGuardian)
   };
 }
-export function filasDespachos(l, bomberos, cfg) {
+// Los llamados van con la fecha en que ocurrieron, no con la de la guardia.
+export function filasDespachos(l, bomberos, cfg, { desde, hasta }) {
   const k = (d) => d.fecha + (d.hora < cfg.ventanaInicio ? '1' : '0') + d.hora;
-  return l.filter((d) => d.estado === 'Enviado').sort((a, b) => k(a).localeCompare(k(b))).map((d) => {
+  return l.filter((d) => d.estado === 'Enviado' && fechaDespacho(d, cfg) >= desde && fechaDespacho(d, cfg) <= hasta).sort((a, b) => k(a).localeCompare(k(b))).map((d) => {
     const b = bomberos.find((x) => x.id === d.obacId), oficial = b && CARGOS.find((c) => normal(c) === normal(b.cargo));
-    return [masDias(d.fecha, 1).split('-').reverse().join('-'), d.hora, d.clave, `${oficial || nombreCorto(d.obacNombre)} + ${d.cantidad}`, d.unidad, d.direccion];
+    return [fechaDespacho(d, cfg).split('-').reverse().join('-'), d.hora, d.clave, `${oficial || nombreCorto(d.obacNombre)} + ${d.cantidad}`, d.unidad, d.direccion];
   });
 }
 // Firma el Teniente Tercero de turno: quien tenga ese cargo en la nómina.
@@ -89,7 +90,7 @@ export function pdfMensual(X, { mes, noches, despachos, bomberos, cfg, hoy, escu
   y = parrafo(d, a.guardianes.length ? `Cumplieron ${cfg.umbralGuardian} o más guardias en el mes:` : `Ningún bombero llegó a ${cfg.umbralGuardian} guardias este mes.`, y);
   for (const f of a.guardianes) y = parrafo(d, `•  ${f.b.nombre} (${f.total} guardias)`, y) - 2;
   y = titulo(d, '4. Despachos a emergencias', y + 6);
-  const f = filasDespachos(despachos, bomberos, cfg);
+  const f = filasDespachos(despachos, bomberos, cfg, { desde, hasta });
   if (f.length) d.autoTable({ startY: y, margin: { left: 10, right: 10, top: 12, bottom: 12 }, theme: 'grid', rowPageBreak: 'avoid', head: [['FECHA', 'HORA', 'CLAVE', 'DOTACIÓN', 'UNIDAD', 'DIRECCIÓN']], body: f, styles: { fontSize: 8.5, cellPadding: 1.4, lineColor: GRIS, lineWidth: 0.15, textColor: 20 }, headStyles: { fillColor: AZUL, textColor: 255 }, columnStyles: { 0: { cellWidth: 24 }, 1: { cellWidth: 16 }, 2: { cellWidth: 20 }, 3: { cellWidth: 62 }, 4: { cellWidth: 20 } } });
   else parrafo(d, 'No se registraron despachos en el período.', y);
   // Firma y timbre, siempre en página propia.

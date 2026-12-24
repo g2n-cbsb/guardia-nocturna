@@ -229,7 +229,7 @@ export function validarExterno(e, c) {
 
 // ---- Estadísticas ----
 export function estadisticas(noches, bomberos, mes, hoy) {
-  const dias = Array.from({ length: diasDelMes(mes) }, (_, i) => { const f = `${mes}-${String(i + 1).padStart(2, '0')}`, n = noches[f] || nocheVacia(f); return { f, ocupadas: ocupadas(n), cuartelero: n.cuartelero }; });
+  const dias = Array.from({ length: diasDelMes(mes) }, (_, i) => { const real = `${mes}-${String(i + 1).padStart(2, '0')}`, f = masDias(real, -1), n = noches[f] || nocheVacia(f); return { f, real, ocupadas: ocupadas(n), cuartelero: n.cuartelero }; });
   const pasadas = dias.filter((d) => d.f < hoy), todas = Object.values(noches);
   const cumplimiento = bomberos.filter((b) => b.habilitado && b.tipo === 'Activo' && b.obligacion > 0).sort(porAntiguedad).map((b) => ({ b, ...cuentaMes(todas, b.id, mes, hoy) }));
   return { dias, pasadas: pasadas.length, promedio: pasadas.length ? pasadas.reduce((s, d) => s + d.ocupadas, 0) / pasadas.length : 0, con: dias.filter((d) => d.cuartelero).length, cumplimiento };
@@ -259,9 +259,19 @@ export function conReemplazo(n, origen, b) {
     aCargoManual: n.aCargoManual === origen ? null : n.aCargoManual };
 }
 
+// ---- Fecha de la guardia y fecha real ----
+// En el calendario la guardia lleva el día en que la persona se anota. Para contar se usa la fecha real, el día
+// siguiente, porque se hace pasadas las 00:00: la noche del 31 de enero cuenta para febrero.
+export const diaReal = (fecha) => masDias(fecha, 1);
+// De madrugada la guardia en curso es la de ayer, hasta que termina (09:00, o 10:00 si es la de viernes o sábado).
+export function guardiaActual(a) { const ayer = masDias(a.fecha, -1); return a.hora < String(horario(ayer).hasta).padStart(2, '0') + ':00' ? ayer : a.fecha; }
+// Un llamado sí lleva la fecha en que ocurrió: el de las 23:50 es del día de la guardia, el de las 02:10 del siguiente.
+export const fechaDespacho = (d, c) => (d.hora >= c.ventanaInicio ? d.fecha : masDias(d.fecha, 1));
+
 // ---- Cuenta mensual ----
+// Una guardia queda hecha a las 00:00 del día siguiente al que se anotó.
 export function cuentaMes(noches, id, mes, hoy) {
-  const mias = noches.filter((n) => n.fecha.startsWith(mes)).map((n) => ({ f: n.fecha, k: (n.gente[id] && !n.gente[id].por ? 1 : 0) + Object.values(n.gente).filter((g) => g.por === id).length })).filter((x) => x.k);
+  const mias = noches.filter((n) => diaReal(n.fecha).startsWith(mes)).map((n) => ({ f: n.fecha, k: (n.gente[id] && !n.gente[id].por ? 1 : 0) + Object.values(n.gente).filter((g) => g.por === id).length })).filter((x) => x.k);
   return { hechas: mias.filter((x) => x.f < hoy).length, anotadas: mias.length };
 }
 
