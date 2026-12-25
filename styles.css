@@ -129,3 +129,9 @@ progress { width:100%; height:12px; accent-color:var(--azul) }
 .secc { display:grid; grid-template-columns:1fr 1fr; gap:8px } .secc button { justify-content:flex-start; text-align:left; min-height:48px; padding:0 14px } .secc [aria-current] { background:#E8ECFD; border-color:#C9D2FA; color:#2A42B8 }
 .alto { display:grid; gap:7px; margin-top:-6px } .alto .elige { width:44px; height:38px } .alto h1 { font-size:1.05rem }
 @media (max-width:380px) { .barra { gap:8px } .barra button { padding:0 11px } }
+/* Nombres en una sola línea; app.js ajusta el tamaño si no caben */
+.cargo>span,.persona>div,.persona>span:nth-child(2) { min-width:0 } .cargo b,.cond span:last-child,.persona b,.barra b { display:block; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.dot .nom { flex-wrap:nowrap } .dot .nom .et { flex:none } div.cargo .mini { font-size:.82rem; padding:0 11px }
+.cargo small { white-space:nowrap }
+@media (max-width:379px) { .cond .av { display:none } }
+@media (max-width:359px) { .cargo { gap:8px; padding:10px } .cargo .av.gr { width:36px; height:36px; font-size:.8rem } .cargo .abre { font-size:0; gap:0; padding:8px } div.cargo .mini { padding:0 8px } }

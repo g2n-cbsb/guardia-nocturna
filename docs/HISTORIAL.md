@@ -107,6 +107,7 @@ Reemplaza a asistenciag2n.netlify.app: reservas de cama, dotación, conductores,
 | 2026-12-25 | Ver guardia: A Cargo o la calidad junto al nombre y las especialidades debajo. Reemplazos: solo noches que aún se pueden pedir. |
 | 2026-12-25 | Administrador: secciones en un botón Menú junto a Salir; sin Volver a hoy (se vuelve con el calendario o con Menú, Resumen); cabecera del Resumen más compacta. |
 | 2026-12-25 | Resumen sin el detalle de camas (sigue en Reservas y en Editar noche). Mensajes animados pasa a ser una opción del Menú. |
+| 2026-12-25 | Los nombres caben siempre en una línea: la letra se achica si hace falta. |
 
 ## 7. Pendientes
 - Probar la fase 2 en el proyecto real con bomberos inventados.

@@ -114,7 +114,19 @@ function pintar() {
   if (S.hoja?.reemplazos && $hoja.open) hojaReemplazos(true);
   else if (S.hoja && $hoja.open) (S.hoja.admin ? hojaNoche : hojaDia)(S.hoja.fecha, true);
   if (esAdmin()) { pintarLista(); pintarAdmins(); listaBitacora(); }
+  ajustarNombres();
 }
+// Los nombres van siempre en una línea. Si no caben se achica la letra; si aún no, se abrevian los segundos nombres.
+function ajustarNombres() {
+  const l = [...document.querySelectorAll('.cargo b, .cond span:last-child, .dota .persona b, .lista .persona b, .barra b')];
+  const corto = (t) => { const p = t.split(' '); return p.length < 4 ? t : [p[0], ...p.slice(1, -2).map((x) => x[0] + '.'), ...p.slice(-2)].join(' '); };
+  const achicar = (e, min) => { const cabe = e.clientWidth, mide = e.scrollWidth, t = parseFloat(getComputedStyle(e).fontSize); if (cabe && mide > cabe) e.style.fontSize = Math.max(min, Math.floor(t * (cabe - 1) / mide * 10) / 10) + 'px'; };
+  for (const e of l) {
+    e.dataset.n ??= e.textContent; if (e.textContent !== e.dataset.n) e.textContent = e.dataset.n; e.style.fontSize = '';
+    if (e.clientWidth && e.scrollWidth > e.clientWidth) { achicar(e, 12.5); if (e.scrollWidth > e.clientWidth) { e.style.fontSize = ''; e.textContent = corto(e.dataset.n); achicar(e, 10); } }
+  }
+}
+document.fonts?.addEventListener('loadingdone', ajustarNombres); addEventListener('resize', ajustarNombres);
 // Repinta por datos nuevos, salvo donde el Administrador puede estar escribiendo.
 function refrescar() { if (esAdmin() && ['bomberos', 'config', 'informes'].includes(S.tab)) { if (S.hoja && $hoja.open) hojaNoche(S.hoja.fecha, true); return; } const y = scrollY; pintar(); scrollTo(0, y); }
 function pantalla() {
@@ -182,7 +194,7 @@ function pintarLista() {
     ${avatar(b)}<span><b>${esc(b.nombre)}</b><small>${['N° ' + b.registro, b.cargo, b.tipo, b.calidad === 'Operativo' ? '' : b.calidad, b.conductor ? 'Conduce ' + b.unidades.join(' y ') : ''].filter(Boolean).map(esc).join(' · ')}</small>
     ${b.habilitado && !tieneClave(b) ? '<span class="et r">Sin clave</span>' : ''}</span><span class="ins">${ins(b.especialidades)}</span></button></li>`).join('') + '</ul>';
 }
-function abrirHoja(html, viva = null) { S.hoja = viva; $hoja.innerHTML = `<div>${html}</div>`; if (!$hoja.open) $hoja.showModal(); $hoja.scrollTop = 0; }
+function abrirHoja(html, viva = null) { S.hoja = viva; $hoja.innerHTML = `<div>${html}</div>`; if (!$hoja.open) $hoja.showModal(); $hoja.scrollTop = 0; ajustarNombres(); }
 function cerrarHoja() { S.hoja = null; if ($hoja.open) $hoja.close(); $hoja.innerHTML = ''; }
 const buscarB = (id) => S.bomberos.find((b) => b.id === id);
 const cab = (t) => `<div class="fila entre"><h2>${t}</h2><button class="mini" data-a="cerrar">Cerrar</button></div>`;
@@ -605,7 +617,7 @@ function filasDotacion(f, n) {
 }
 function panelResumen() {
   const f = S.dia, n = nocheDe(f), a = R.ahora(), hoy = R.guardiaActual(a), c = S.cfg, { jefe, lista } = R.dotacion(n, S.bomberos), v = vencidos(), quien = (id) => lista.find((b) => b.id === id) || { nombre: nombreDe(id, n) };
-  const uni = c.unidades.map((u) => { const id = n.unidades[u]; return `<div class="uni ${R.enServicio(n, u) ? 'on' : ''}"><b>${esc(u)}</b><span class="clave">${sello(n, u)}</span>${n.cuartelero ? '<p>En servicio por 38-2</p>' : id ? `<p class="cond">${avatar(quien(id), 'ch')}${esc(R.nombreCorto(nombreDe(id, n)))}</p>` : '<p>Sin conductor</p>'}</div>`; }).join('');
+  const uni = c.unidades.map((u) => { const id = n.unidades[u]; return `<div class="uni ${R.enServicio(n, u) ? 'on' : ''}"><b>${esc(u)}</b><span class="clave">${sello(n, u)}</span>${n.cuartelero ? '<p>En servicio por 38-2</p>' : id ? `<p class="cond">${avatar(quien(id), 'ch')}<span>${esc(R.nombreCorto(nombreDe(id, n)))}</span></p>` : '<p>Sin conductor</p>'}</div>`; }).join('');
   const esp = {}; lista.filter((b) => !R.tieneUnidad(n, b.id)).forEach((b) => R.insignias(b.especialidades).forEach((i) => { (esp[i.sigla] ??= { ...i, k: 0 }).k++; }));
   const orden = ['T', ...Object.keys(R.ESPECIALIDADES)], le = Object.values(esp).sort((a, b) => orden.indexOf(a.sigla) - orden.indexOf(b.sigla));
   return `<div class="alto"><div class="fila entre dia-cab"><h1 class="mes">${f !== hoy ? '' : f < a.fecha ? 'En curso, ' : 'Hoy, '}${R.fechaLarga(f).replace(', ', ' ')}</h1><label class="elige" title="Elegir otra fecha">${ICONO.calendario}<input id="dia-r" type="date" value="${f}" aria-label="Elegir fecha"></label></div>
