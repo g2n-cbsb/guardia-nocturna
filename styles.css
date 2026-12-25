@@ -24,8 +24,6 @@ form { display:grid; gap:14px } .dos { display:grid; gap:14px; grid-template-col
 header { position:sticky; top:0; z-index:5; background:var(--papel); border-bottom:1px solid var(--linea) }
 .barra { max-width:760px; margin:0 auto; padding:10px 16px; display:flex; align-items:center; gap:12px } .barra img { width:40px; height:40px; object-fit:contain }
 .barra div { flex:1; min-width:0 } .barra b { display:block; font-family:var(--titulo); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
-nav { max-width:760px; margin:0 auto; padding:0 16px; display:flex; gap:6px; overflow-x:auto }
-nav button { border:0; background:none; border-radius:0; border-bottom:3px solid transparent; color:var(--suave); padding:0 10px } nav button[aria-current] { color:var(--azul); border-color:var(--azul) }
 .bloque { background:var(--papel); border:1px solid var(--linea); border-radius:14px; padding:16px; display:grid; gap:14px; min-width:0 }
 .fila { display:flex; gap:10px; align-items:center; flex-wrap:wrap } .fila>.crece { flex:1; min-width:180px } .entre { justify-content:space-between }
 .lista { list-style:none; margin:0; padding:0; background:var(--papel); border:1px solid var(--linea); border-radius:14px; overflow:hidden }
@@ -46,7 +44,7 @@ dialog::backdrop { background:rgba(15,24,48,.5) } dialog>div { padding:18px 18px
 #aviso { position:fixed; left:16px; right:16px; bottom:20px; margin:auto; width:fit-content; max-width:calc(100vw - 32px); background:var(--tinta); color:#fff; padding:12px 18px; border-radius:10px; font-weight:600; z-index:9 } #aviso:empty { display:none }
 
 /* Barra superior: azul marino con línea roja */
-.barra { max-width:none; background:var(--marino); color:#fff; padding:9px max(14px,calc((100% - 728px)/2)) } header { border-bottom:0 } header nav { background:var(--papel); max-width:none; padding:0 max(16px,calc((100% - 728px)/2)); border-bottom:1px solid var(--linea) }
+.barra { max-width:none; background:var(--marino); color:#fff; padding:9px max(14px,calc((100% - 728px)/2)) } header { border-bottom:0 }
 .barra img { width:46px; height:46px; padding:2px; background:#fff; border-radius:11px } .barra b { font-size:.98rem; line-height:1.25; overflow:visible; white-space:normal; overflow-wrap:anywhere } .barra .suave { color:#B9C7DF; font-size:.8rem } .barra button { background:transparent; border-color:#4C628A; color:#fff; min-height:44px; padding:0 14px }
 /* Vista Bombero */
 [hidden] { display:none !important } .mes::first-letter { text-transform:uppercase } .mes { display:inline-block }
@@ -66,7 +64,6 @@ em.s9,em.s8 { font:600 .575rem/1.4 var(--mono); padding:2px 0; white-space:nowra
 .accion { display:grid; gap:10px } .dota { list-style:none; margin:0; padding:0 } .dota li { display:flex; gap:10px; justify-content:space-between; align-items:flex-start; padding:12px 0; border-top:1px solid var(--linea) } .dota li>div { min-width:0; overflow-wrap:anywhere } .chicos { gap:6px; margin-top:6px } .et.a { background:var(--marino); color:#fff }
 
 /* Panel Administrador */
-nav { scrollbar-width:none } nav::-webkit-scrollbar { display:none } nav button { flex:none; font-size:.94rem }
 .unis { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px } .uni { background:#FCE4E2; border:1px solid #E8B0AB; color:#8E241C; border-radius:16px; padding:14px; display:grid; grid-template-columns:1fr auto; gap:6px; align-content:start } .uni.on { background:#E2F4EA; border-color:#A5DABD; color:#14593A } .uni b { font:700 1.25rem var(--titulo) } .uni .clave { font:600 1.1rem var(--mono); align-self:center } .uni p { grid-column:1/-1; font-size:.92rem; overflow-wrap:anywhere } .uni button { grid-column:1/-1 }
 .cajas.claras div { background:var(--papel); border:1px solid var(--linea); color:var(--tinta); display:block; padding:12px } .cajas.claras span { color:var(--suave); font-weight:500; display:block }
 .item.pers { grid-template-columns:auto 1fr auto } .item.pers .chicos:empty { display:none } div.cargo { background:var(--papel); border:1px solid var(--linea) }
@@ -129,3 +126,7 @@ progress { width:100%; height:12px; accent-color:var(--azul) }
 .cambio em+svg { margin-left:0 } .cambio b:has(+svg) { grid-column:2/4 }
 /* Dotación en Ver guardia: a cargo o calidad junto al nombre, especialidades debajo */
 .lista .persona.dot { grid-template-columns:auto 1fr; padding:8px 12px } .dot .nom { gap:3px 7px; align-items:center } .dot .ins { justify-content:flex-start; max-width:none } .dot .chicos { margin-top:4px; align-items:center }
+/* Administrador: secciones en el botón Menú; fecha, unidades y camas juntas */
+.secc { display:grid; grid-template-columns:1fr 1fr; gap:8px } .secc button { justify-content:flex-start; text-align:left; min-height:48px; padding:0 14px } .secc [aria-current] { background:#E8ECFD; border-color:#C9D2FA; color:#2A42B8 }
+.alto { display:grid; gap:7px; margin-top:-6px } .alto .elige { width:44px; height:38px } .alto h1 { font-size:1.05rem }
+@media (max-width:380px) { .barra { gap:8px } .barra button { padding:0 11px } }

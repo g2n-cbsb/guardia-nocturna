@@ -107,13 +107,13 @@ setInterval(revisarInactividad, 5000); document.addEventListener('visibilitychan
 // ---------- Pantallas ----------
 const cinta = () => (N.DEMO ? '<div class="demo">DEMOSTRACIÓN · nombres inventados, nada se guarda</div>' : '');
 const portada = (t, s) => `<div class="portada"><img src="assets/escudo.png" alt="Escudo de la Segunda Compañía de Bomberos de San Bernardo"><h1>${t}</h1><p class="suave">${s}</p></div>`;
-const barra = (nombre, sub) => `<header><div class="barra"><img src="assets/escudo.png" alt=""><div><b>${esc(nombre)}</b><span class="suave">${esc(sub)}</span></div><button class="mini" data-a="salir">Salir</button></div>`;
+const barra = (nombre, sub, extra = '') => `<header><div class="barra"><img src="assets/escudo.png" alt=""><div><b>${esc(nombre)}</b><span class="suave">${esc(sub)}</span></div>${extra}<button class="mini" data-a="salir">Salir</button></div>`;
 
 function pintar() {
   $app.innerHTML = cinta() + pantalla();
   if (S.hoja?.reemplazos && $hoja.open) hojaReemplazos(true);
   else if (S.hoja && $hoja.open) (S.hoja.admin ? hojaNoche : hojaDia)(S.hoja.fecha, true);
-  if (esAdmin()) { pintarLista(); pintarAdmins(); listaBitacora(); verTab(); }
+  if (esAdmin()) { pintarLista(); pintarAdmins(); listaBitacora(); }
 }
 // Repinta por datos nuevos, salvo donde el Administrador puede estar escribiendo.
 function refrescar() { if (esAdmin() && ['bomberos', 'config', 'informes'].includes(S.tab)) { if (S.hoja && $hoja.open) hojaNoche(S.hoja.fecha, true); return; } const y = scrollY; pintar(); scrollTo(0, y); }
@@ -160,7 +160,7 @@ const TABS = [['resumen', 'Resumen'], ['reservas', 'Reservas'], ['cuartelero', '
 function panel() {
   const P = { resumen: panelResumen, reservas: panelReservas, cuartelero: panelCuartelero, despachos: panelDespachos, bomberos: pantallaBomberos, estadisticas: panelEstadisticas, informes: panelInformes, bitacora: panelBitacora, config: pantallaConfig };
   const listo = ['bomberos', 'config'].includes(S.tab) || (S.bomberos && S.listo);
-  return `${barra(S.cuenta.nombre, 'Administrador')}<nav aria-label="Secciones">${TABS.map(([id, n]) => `<button data-a="tab" data-v="${id}" ${S.tab === id ? 'aria-current="page"' : ''}>${n}</button>`).join('')}</nav></header><main class="guardia">${listo ? P[S.tab]() : '<p class="suave">Cargando…</p>'}</main>`;
+  return `${barra(R.nombreCorto(S.cuenta.nombre), TABS.find(([id]) => id === S.tab)[1], '<button class="mini" data-a="menu" aria-haspopup="dialog">Menú</button>')}</header><main class="guardia">${listo ? P[S.tab]() : '<p class="suave">Cargando…</p>'}</main>`;
 }
 
 // ---------- Bomberos ----------
@@ -569,7 +569,6 @@ const ACC_G = {
 };
 
 // ==================== Panel Administrador ====================
-function verTab() { const t = $('nav [aria-current]'), n = t?.parentElement; if (n) n.scrollLeft = t.offsetLeft - (n.clientWidth - t.offsetWidth) / 2; }
 function descargar(datos, nombre, tipo = '') {
   if (N.DEMO && window.self !== window.top) throw new D.Aviso('La descarga funciona en la app en línea, no en esta demostración.');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([datos], { type: tipo })); a.download = nombre; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
@@ -609,10 +608,10 @@ function panelResumen() {
   const uni = c.unidades.map((u) => { const id = n.unidades[u]; return `<div class="uni ${R.enServicio(n, u) ? 'on' : ''}"><b>${esc(u)}</b><span class="clave">${sello(n, u)}</span>${n.cuartelero ? '<p>En servicio por 38-2</p>' : id ? `<p class="cond">${avatar(quien(id), 'ch')}${esc(R.nombreCorto(nombreDe(id, n)))}</p>` : '<p>Sin conductor</p>'}</div>`; }).join('');
   const esp = {}; lista.filter((b) => !R.tieneUnidad(n, b.id)).forEach((b) => R.insignias(b.especialidades).forEach((i) => { (esp[i.sigla] ??= { ...i, k: 0 }).k++; }));
   const orden = ['T', ...Object.keys(R.ESPECIALIDADES)], le = Object.values(esp).sort((a, b) => orden.indexOf(a.sigla) - orden.indexOf(b.sigla));
-  return `<div class="fila entre dia-cab"><h1 class="mes">${f !== hoy ? '' : f < a.fecha ? 'En curso, ' : 'Hoy, '}${R.fechaLarga(f).replace(', ', ' ')}</h1><div class="fila">${f === hoy ? '' : '<button class="mini" data-a="hoy">Volver a hoy</button>'}<label class="elige" title="Elegir otra fecha">${ICONO.calendario}<input id="dia-r" type="date" value="${f}" aria-label="Elegir fecha"></label></div></div>
+  return `<div class="alto"><div class="fila entre dia-cab"><h1 class="mes">${f !== hoy ? '' : f < a.fecha ? 'En curso, ' : 'Hoy, '}${R.fechaLarga(f).replace(', ', ' ')}</h1><label class="elige" title="Elegir otra fecha">${ICONO.calendario}<input id="dia-r" type="date" value="${f}" aria-label="Elegir fecha"></label></div>
     ${v.length ? `<button class="alerta" data-a="tab" data-v="despachos">${plural(v.length, 'llamado')} sin enviar. Revisar</button>` : ''}
     <div class="unis">${uni}</div>
-    <dl class="franja-c"><div><dt>Camas</dt><dd><b>${R.ocupadas(n)}</b>/${R.camas(c)}</dd></div><div><dt>Hombres</dt><dd><b>${n.hombres.length}</b>/${c.camasHombres}</dd></div><div><dt>Mujeres</dt><dd><b>${n.mujeres.length}</b>/${c.camasMujeres}</dd></div></dl>
+    <dl class="franja-c"><div><dt>Camas</dt><dd><b>${R.ocupadas(n)}</b>/${R.camas(c)}</dd></div><div><dt>Hombres</dt><dd><b>${n.hombres.length}</b>/${c.camasHombres}</dd></div><div><dt>Mujeres</dt><dd><b>${n.mujeres.length}</b>/${c.camasMujeres}</dd></div></dl></div>
     <div class="cargo">${jefe ? avatar(jefe, 'gr') : `<span class="icono">${ICONO.persona}</span>`}<span><small>Bombero a cargo</small><b>${jefe ? esc(R.nombreCorto(jefe.nombre)) : 'Sin asignar'}</b></span><button class="mini" data-a="noche" data-v="${f}">Editar noche</button></div>
     <section class="bloque junto"><h2>Dotación de guardia</h2>${filasDotacion(f, n)}${le.length ? `<h3>Especialidades</h3><ul class="esp">${le.map((i) => `<li><span class="in" style="background:${i.color}">${i.sigla}</span><span>${i.nombre}</span><b>${i.k}</b></li>`).join('')}</ul>` : ''}</section>
     <section class="bloque junto"><h2>Ver los mensajes animados</h2><p class="suave">Vista previa de lo que ve el bombero. Toca de nuevo para ver otra versión.</p><div class="fila"><button class="mini" data-a="ver-fiesta" data-v="cumplio">🎉 Obligación cumplida</button><button class="mini" data-a="ver-fiesta" data-v="guardian">🏅 Guardián Permanente</button></div></section>`;
@@ -774,7 +773,8 @@ const FORM_A = {
 const ACC_A = {
   'pdf-mes': pdfMes,
   async 'sin-foto'(id) { await D.quitarFoto(buscarB(id)); hojaFicha(buscarB(id)); avisar('Foto quitada.'); },
-  noche: (f) => hojaNoche(f), hoy: () => irDia(R.guardiaActual(R.ahora())), puesto: hojaPuesto, anotar: hojaAnotar, 'anotar-a': hojaAnotarA, externo: hojaExterno, csv,
+  noche: (f) => hojaNoche(f),
+  menu: () => abrirHoja(`${cab('Menú')}<nav class="secc" aria-label="Secciones">${TABS.map(([id, n]) => `<button data-a="tab" data-v="${id}" ${S.tab === id ? 'aria-current="page"' : ''}>${n}</button>`).join('')}</nav>`), puesto: hojaPuesto, anotar: hojaAnotar, 'anotar-a': hojaAnotarA, externo: hojaExterno, csv,
   'ver-fiesta'(k) { S.fiesta = (S.fiesta || 0) + 1; festejar(k, S.fiesta % 2 ? S.cfg.grupoAlto : S.cfg.grupoBajo, S.fiesta); },
   async cuart(f) { const pon = !nocheDe(f).cuartelero; await D.cambiarNoche(f, 'cuartelero', pon ? 'Presente' : 'Ausente', (n) => ({ ...n, cuartelero: pon })); avisar(`${fechaCorta(f).slice(0, 5)}: ${pon ? 'con' : 'sin'} Cuartelero.`); },
   async 'unidad-t'(v) {
@@ -827,7 +827,7 @@ const FORM = {
 };
 const ACC = {
   ...ACC_G, ...ACC_A,
-  salir: () => salir(), cerrar: cerrarHoja, modo: (v) => { S.modo = v; S.nota = ''; pintar(); }, tab: (v) => { S.tab = v; if (v === 'resumen') S.dia = R.guardiaActual(R.ahora()); seguirTab(); pintar(); scrollTo(0, 0); verTab(); },
+  salir: () => salir(), cerrar: cerrarHoja, modo: (v) => { S.modo = v; S.nota = ''; pintar(); }, tab: (v) => { cerrarHoja(); S.tab = v; if (v === 'resumen') S.dia = R.guardiaActual(R.ahora()); seguirTab(); pintar(); scrollTo(0, 0); },
   async recuperar() { const c = $('[name=correo]').value.trim(); if (!c) throw new D.Aviso('Escribe tu correo primero.'); await N.recuperar(c); avisar('Si el correo tiene cuenta, recibirás un enlace.'); },
   async verificado() { const u = await N.revisarVerificacion(); if (!u.verificado) throw new D.Aviso('Aún no aparece confirmado. Abre el enlace del correo.'); alUsuario(u); },
   async reenviar() { await N.reenviarVerificacion(); avisar('Correo enviado. Revisa también Spam.'); },

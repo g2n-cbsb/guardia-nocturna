@@ -105,6 +105,7 @@ Reemplaza a asistenciag2n.netlify.app: reservas de cama, dotación, conductores,
 | 2026-12-25 | El conductor puede poner su unidad en servicio de madrugada. **Reglas nuevas.** |
 | 2026-12-25 | Reemplazos: un solo botón bajo Bombero a cargo; adentro se pide, se responde y se ven las respuestas. Íconos de línea en vez de emojis. |
 | 2026-12-25 | Ver guardia: A Cargo o la calidad junto al nombre y las especialidades debajo. Reemplazos: solo noches que aún se pueden pedir. |
+| 2026-12-25 | Administrador: secciones en un botón Menú junto a Salir; sin Volver a hoy (se vuelve con el calendario o con Menú, Resumen); cabecera del Resumen más compacta. |
 
 ## 7. Pendientes
 - Probar la fase 2 en el proyecto real con bomberos inventados.
