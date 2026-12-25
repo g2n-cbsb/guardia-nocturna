@@ -103,6 +103,7 @@ Reemplaza a asistenciag2n.netlify.app: reservas de cama, dotación, conductores,
 | 2026-12-24 | Fase 4: informes mensual y por fechas. |
 | 2026-12-24 | Una sola regla de fechas en toda la app: se cuenta con el día siguiente. |
 | 2026-12-25 | El conductor puede poner su unidad en servicio de madrugada. **Reglas nuevas.** |
+| 2026-12-25 | Reemplazos: un solo botón bajo Bombero a cargo; adentro se pide, se responde y se ven las respuestas. |
 
 ## 7. Pendientes
 - Probar la fase 2 en el proyecto real con bomberos inventados.

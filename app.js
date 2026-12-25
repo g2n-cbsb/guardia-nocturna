@@ -111,7 +111,8 @@ const barra = (nombre, sub) => `<header><div class="barra"><img src="assets/escu
 
 function pintar() {
   $app.innerHTML = cinta() + pantalla();
-  if (S.hoja && $hoja.open) (S.hoja.admin ? hojaNoche : hojaDia)(S.hoja.fecha, true);
+  if (S.hoja?.reemplazos && $hoja.open) hojaReemplazos(true);
+  else if (S.hoja && $hoja.open) (S.hoja.admin ? hojaNoche : hojaDia)(S.hoja.fecha, true);
   if (esAdmin()) { pintarLista(); pintarAdmins(); listaBitacora(); verTab(); }
 }
 // Repinta por datos nuevos, salvo donde el Administrador puede estar escribiendo.
@@ -417,17 +418,29 @@ function inicioBombero() {
   const turno = [R.masDias(a.fecha, -1), a.fecha].filter((f) => R.ventanaDespachos(f, S.cfg, a) && R.dotacion(nocheDe(f), S.bomberos).jefe?.id === S.cuenta.bomberoId);
   return `${nombre}<main class="guardia">
     ${progreso(t)}
-    ${bandeja()}
-    <div class="mando"><button class="cargo" data-a="dia" data-v="${g}">${hoy.jefe ? avatar(hoy.jefe, 'gr') : `<span class="icono">${ICONO.persona}</span>`}<span><small>Bombero a cargo hoy</small><b>${hoy.jefe ? esc(R.nombreCorto(hoy.jefe.nombre)) : 'Sin asignar'}</b></span><span class="abre">Ver guardia${ICONO.abajo}</span></button>${turno.map((f) => `<button class="sirena" data-a="despachos" data-v="${f}"><span aria-hidden="true">🚨</span>Despachos${f === g ? '' : ' del ' + fechaCorta(f).slice(0, 5)}${ICONO.flecha}</button>`).join('')}</div>
-    ${calendario(g)}
-    ${noPodre(a.fecha)}</main>`;
+    <div class="mando"><button class="cargo" data-a="dia" data-v="${g}">${hoy.jefe ? avatar(hoy.jefe, 'gr') : `<span class="icono">${ICONO.persona}</span>`}<span><small>Bombero a cargo hoy</small><b>${hoy.jefe ? esc(R.nombreCorto(hoy.jefe.nombre)) : 'Sin asignar'}</b></span><span class="abre">Ver guardia${ICONO.abajo}</span></button>${turno.map((f) => `<button class="sirena" data-a="despachos" data-v="${f}"><span aria-hidden="true">🚨</span>Despachos${f === g ? '' : ' del ' + fechaCorta(f).slice(0, 5)}${ICONO.flecha}</button>`).join('')}${botonReemplazos()}</div>
+    ${calendario(g)}</main>`;
 }
-// Bajo el calendario: un botón por cada noche reservada. Al tocarlo se pide el reemplazo.
-function noPodre(hoy) {
-  const l = Object.values(S.noches).filter((n) => n.fecha >= hoy && n.gente[S.cuenta.bomberoId]).sort((a, b) => a.fecha.localeCompare(b.fecha)); if (!l.length) return '';
+// ---- Reemplazos: un botón bajo el Bombero a cargo; adentro se pide y se responde ----
+function reemplazos() {
+  const hoy = R.ahora().fecha;
+  return { rec: S.recibidas.filter((s) => s.fecha >= hoy), env: S.enviadas.filter((s) => s.estado !== 'Pendiente' || s.fecha >= hoy),
+    mias: Object.values(S.noches).filter((n) => n.fecha >= hoy && n.gente[S.cuenta.bomberoId]).sort((a, b) => a.fecha.localeCompare(b.fecha)) };
+}
+function botonReemplazos() {
+  const { rec, env } = reemplazos(), resp = env.filter((s) => s.estado !== 'Pendiente').length, esp = env.length - resp;
+  const nota = rec.length ? `<em class="hay">${rec.length} por responder</em>` : resp ? `<em class="hay">${plural(resp, 'respuesta')}</em>` : esp ? `<em>${esp} en espera</em>` : '';
+  return `<button class="cambio" data-a="reemplazos"><span class="ic">${ICONO.cambio}</span><b>Reemplazos</b>${nota}${ICONO.flecha}</button>`;
+}
+function hojaReemplazos(repintar = false) {
+  const { rec, env, mias } = reemplazos(), alto = $hoja.scrollTop, res = { Aceptada: ['v', 'aceptó tu reemplazo'], Rechazada: ['r', 'no puede cubrirte'], Cancelada: ['', 'solicitud cancelada'], Pendiente: ['', 'aún no responde'] };
   const parte = (f, o) => new Date(f + 'T12:00:00Z').toLocaleDateString('es-CL', { ...o, timeZone: 'UTC' }).replace('.', '');
-  return `<section class="reemp"><h2><span aria-hidden="true">🔁</span> Solicitud de reemplazo</h2><p class="suave">Toca el día en que no podrás asistir</p><div class="fechas">${l.map((n) => { const s = pendienteMia(n.fecha);
-    return `<button class="${s ? 'espera' : ''}" data-a="reemplazo" data-v="${n.fecha}" aria-label="${R.fechaLarga(n.fecha)}${s ? ', solicitud enviada' : ', buscar reemplazo'}"><small>${parte(n.fecha, { weekday: 'short' })}</small><b>${Number(n.fecha.slice(8))}</b><small>${s ? '⏳' : parte(n.fecha, { month: 'short' })}</small></button>`; }).join('')}</div></section>`;
+  abrirHoja(`${cab('Reemplazos')}<p class="error" role="alert"></p>
+    ${rec.length ? `<div class="grupo"><h3>Te piden reemplazo</h3>${rec.map((s) => `<div class="pide"><p><b>${esc(s.origenNombre)}</b> te pide que cubras su guardia del <b>${R.fechaLarga(s.fecha)}</b>.</p><div class="fila"><button class="mini p" data-a="aceptar-r" data-v="${esc(s.id)}">Aceptar</button><button class="mini" data-a="rechazar-r" data-v="${esc(s.id)}">No puedo</button></div></div>`).join('')}</div>` : ''}
+    <div class="grupo"><h3>Pedir reemplazo</h3>${mias.length ? `<p class="suave">Toca el día en que no podrás asistir</p><div class="fechas">${mias.map((n) => { const s = pendienteMia(n.fecha);
+    return `<button class="${s ? 'espera' : ''}" data-a="reemplazo" data-v="${n.fecha}" aria-label="${R.fechaLarga(n.fecha)}${s ? ', solicitud enviada' : ', buscar reemplazo'}"><small>${parte(n.fecha, { weekday: 'short' })}</small><b>${Number(n.fecha.slice(8))}</b><small>${s ? '⏳' : parte(n.fecha, { month: 'short' })}</small></button>`; }).join('')}</div>` : '<p class="suave">No tienes guardias reservadas.</p>'}</div>
+    ${env.length ? `<div class="grupo"><h3>Tus solicitudes</h3>${env.map((s) => `<div class="pide"><p><b>${esc(s.destinoNombre)}</b> ${s.estado === 'Cancelada' ? '' : res[s.estado][1]} <span class="et ${res[s.estado][0]}">${s.estado}</span><br><span class="suave">Guardia del ${R.fechaLarga(s.fecha)}</span></p>${s.estado === 'Pendiente' ? `<button class="mini" data-a="cancelar-r" data-v="${esc(s.id)}">Cancelar solicitud</button>` : `<button class="mini" data-a="visto-r" data-v="${esc(s.id)}">Entendido</button>`}</div>`).join('')}</div>` : ''}`, { reemplazos: true });
+  if (repintar) $hoja.scrollTop = alto;
 }
 // Estado de unidades en una línea: igual en todas las pantallas del bombero.
 const estadoUnidades = (n) => `<div class="unidades"><h3>Estado de unidades</h3><div class="carros">${S.cfg.unidades.map((u) => `<span class="carro ${R.enServicio(n, u) ? 'on' : ''}"><b>${esc(u)}</b><em>${sello(n, u)}</em></span>`).join('')}</div></div>`;
@@ -444,7 +457,7 @@ function verRetiro(f) {
   $('.sale', f).textContent = h ? `Retiro a las ${h}:${f.elements.rm.value}` : 'Elige la hora';
 }
 const svg = (d) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const ICONO = { persona: svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>'), flecha: svg('<path d="M9 5l7 7-7 7"/>'), abajo: svg('<path d="M6 9l6 6 6-6"/>'), carro: svg('<path d="M2 7h12v10H2zM14 10h4l4 4v3h-8M5 7V4M11 7V4M4 4h8"/><circle cx="7" cy="18" r="2"/><circle cx="17.5" cy="18" r="2"/>'), listo: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+const ICONO = { cambio: svg('<path d="M4 9h14l-4-4M20 15H6l4 4"/>'), persona: svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>'), flecha: svg('<path d="M9 5l7 7-7 7"/>'), abajo: svg('<path d="M6 9l6 6 6-6"/>'), carro: svg('<path d="M2 7h12v10H2zM14 10h4l4 4v3h-8M5 7V4M11 7V4M4 4h8"/><circle cx="7" cy="18" r="2"/><circle cx="17.5" cy="18" r="2"/>'), listo: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
   calendario: svg('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>'), falta: svg('<circle cx="12" cy="12" r="8.5" stroke-dasharray="3.4 3.3"/><path d="M12 8.5v7M8.5 12h7"/>') };
 // Avance del mes: un tramo por guardia de la obligación (hechas, reservadas y las que faltan).
 function progreso(t) {
@@ -454,14 +467,6 @@ function progreso(t) {
   return `<section class="avance"><div class="meta"><h2>Tus guardias de ${mes}</h2>${t.o ? `<p>${t.cumplio ? '<span class="et v">Cumplida</span> ' : ''}<b>${t.hechas}</b> de ${t.o}</p>` : ''}</div>
     ${t.o ? `<div class="tramos" role="img" aria-label="${t.hechas} hechas, ${res} reservadas y ${t.faltan} por reservar, de ${t.o}">${tramos}</div>` : ''}
     <div class="cajas">${caja('h', ICONO.listo, t.hechas, t.hechas === 1 ? 'Hecha' : 'Hechas')}${caja('r', ICONO.calendario, res, res === 1 ? 'Reservada' : 'Reservadas')}${t.o ? caja('f', ICONO.falta, t.faltan, t.faltan === 1 ? 'Falta' : 'Faltan') : ''}</div></section>`;
-}
-function bandeja() {
-  const res = { Aceptada: ['v', 'aceptó tu reemplazo'], Rechazada: ['r', 'no puede cubrirte'], Cancelada: ['', 'solicitud cancelada'], Pendiente: ['', 'aún no responde'] };
-  const hoy = R.ahora().fecha;
-  const rec = S.recibidas.filter((s) => s.fecha >= hoy), env = S.enviadas.filter((s) => s.estado !== 'Pendiente' || s.fecha >= hoy);
-  if (!rec.length && !env.length) return '';
-  return `<section class="bloque"><h2>Reemplazos</h2>${rec.map((s) => `<div class="pide"><p><b>${esc(s.origenNombre)}</b> te pide que cubras su guardia del <b>${R.fechaLarga(s.fecha)}</b>.</p><div class="fila"><button class="mini p" data-a="aceptar-r" data-v="${esc(s.id)}">Aceptar</button><button class="mini" data-a="rechazar-r" data-v="${esc(s.id)}">No puedo</button></div></div>`).join('')}
-    ${env.map((s) => `<div class="pide"><p><b>${esc(s.destinoNombre)}</b> ${s.estado === 'Cancelada' ? '' : res[s.estado][1]} <span class="et ${res[s.estado][0]}">${s.estado}</span><br><span class="suave">Guardia del ${R.fechaLarga(s.fecha)}</span></p>${s.estado === 'Pendiente' ? `<button class="mini" data-a="cancelar-r" data-v="${esc(s.id)}">Cancelar solicitud</button>` : `<button class="mini" data-a="visto-r" data-v="${esc(s.id)}">Entendido</button>`}</div>`).join('')}</section>`;
 }
 function calendario(hoy, accion = 'dia') {
   const [y, m] = S.mes.split('-').map(Number), vacios = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7, total = R.camas(S.cfg);
@@ -544,12 +549,13 @@ const ACC_G = {
   unidad(v) { const [f, u] = v.split('|'); hojaConfirmar(`Poner ${esc(u)} en servicio`, `Quedarás como conductor de ${esc(u)} la noche del ${R.fechaLarga(f)}. No podrás deshacerlo y no quedarás como Bombero a Cargo.`, 'unidad-si', esc(v), 'Confirmar'); },
   async 'unidad-si'(v) { const [f, u] = v.split('|'); await D.confirmarUnidad(yoB(), f, u); hojaDia(f); avisar(`${u} en servicio.`); },
   pedir(v) { const [f, id] = v.split('|'); const b = buscarB(id); abrirHoja(`${cab('<span aria-hidden="true">🤝</span> Pedir reemplazo')}<div class="quien">${avatar(b, 'gr')}<b>${esc(b.nombre)}</b></div><ul class="pasos"><li><span aria-hidden="true">🧑‍🚒</span>Le pedirás que cubra tu guardia del ${R.fechaLarga(f).replace(', ', ' ')}</li><li><span aria-hidden="true">📲</span>La solicitud le aparecerá al entrar a la aplicación</li></ul><p class="error" role="alert"></p><div class="fila"><button class="p" data-a="pedir-si" data-v="${esc(v)}">Enviar solicitud</button><button data-a="buscar-r" data-v="${f}">Volver</button></div>`); },
-  async 'pedir-si'(v) { const [f, id] = v.split('|'); if (pendienteMia(f)) throw new D.Aviso('Ya tienes una solicitud pendiente para esa noche.'); await D.pedirReemplazo(yoB(), buscarB(id), f); cerrarHoja(); avisar('Solicitud enviada.'); },
+  async 'pedir-si'(v) { const [f, id] = v.split('|'); if (pendienteMia(f)) throw new D.Aviso('Ya tienes una solicitud pendiente para esa noche.'); await D.pedirReemplazo(yoB(), buscarB(id), f); hojaReemplazos(); avisar('Solicitud enviada.'); },
+  reemplazos: () => hojaReemplazos(),
   reemplazo(f) {
     const s = pendienteMia(f); if (!s) return hojaBuscar(f);
     abrirHoja(`${cab('<span aria-hidden="true">⏳</span> Solicitud enviada')}<div class="quien">${avatar(buscarB(s.destinoId) || { nombre: s.destinoNombre }, 'gr')}<b>${esc(s.destinoNombre)}</b></div><p>Aún no responde por la guardia del ${R.fechaLarga(f).replace(', ', ' ')}.</p><p class="error" role="alert"></p><div class="fila"><button data-a="cancelar-r" data-v="${esc(s.id)}">Cancelar solicitud</button></div>`);
   },
-  async 'cancelar-r'(v) { await D.cancelarSolicitud(solDe(S.enviadas, v)); cerrarHoja(); avisar('Solicitud cancelada.'); },
+  async 'cancelar-r'(v) { await D.cancelarSolicitud(solDe(S.enviadas, v)); hojaReemplazos(); avisar('Solicitud cancelada.'); },
   async 'rechazar-r'(v) { await D.rechazarSolicitud(solDe(S.recibidas, v)); avisar('Respuesta enviada.'); },
   async 'visto-r'(v) { await D.marcarVista(solDe(S.enviadas, v)); },
   async 'aceptar-r'(v) { const s = solDe(S.recibidas, v), si = await D.aceptarSolicitud(s, yoB(), S.cfg); avisar(si ? 'Aceptaste el reemplazo. Quedaste anotado.' : `${s.origenNombre} ya no está anotado esa noche.`); },
