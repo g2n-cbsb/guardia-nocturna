@@ -422,10 +422,11 @@ function inicioBombero() {
     ${calendario(g)}</main>`;
 }
 // ---- Reemplazos: un botón bajo el Bombero a cargo; adentro se pide y se responde ----
+// Solo noches que aún no empiezan: a una guardia pasada ya no se le puede pedir reemplazo, y la que ya se pidió está en Tus solicitudes.
 function reemplazos() {
   const hoy = R.ahora().fecha;
-  return { rec: S.recibidas.filter((s) => s.fecha >= hoy), env: S.enviadas.filter((s) => s.estado !== 'Pendiente' || s.fecha >= hoy),
-    mias: Object.values(S.noches).filter((n) => n.fecha >= hoy && n.gente[S.cuenta.bomberoId]).sort((a, b) => a.fecha.localeCompare(b.fecha)) };
+  return { rec: S.recibidas.filter((s) => s.fecha >= hoy), env: S.enviadas.filter((s) => s.fecha >= hoy),
+    mias: Object.values(S.noches).filter((n) => n.fecha >= hoy && n.gente[S.cuenta.bomberoId] && !pendienteMia(n.fecha)).sort((a, b) => a.fecha.localeCompare(b.fecha)) };
 }
 function botonReemplazos() {
   const { rec, env } = reemplazos(), resp = env.filter((s) => s.estado !== 'Pendiente').length, esp = env.length - resp;
@@ -437,8 +438,7 @@ function hojaReemplazos(repintar = false) {
   const parte = (f, o) => new Date(f + 'T12:00:00Z').toLocaleDateString('es-CL', { ...o, timeZone: 'UTC' }).replace('.', '');
   abrirHoja(`${cab('Reemplazos')}<p class="error" role="alert"></p>
     ${rec.length ? `<div class="grupo"><h3>Te piden reemplazo</h3>${rec.map((s) => `<div class="pide"><p><b>${esc(s.origenNombre)}</b> te pide que cubras su guardia del <b>${R.fechaLarga(s.fecha)}</b>.</p><div class="fila"><button class="mini p" data-a="aceptar-r" data-v="${esc(s.id)}">Aceptar</button><button class="mini" data-a="rechazar-r" data-v="${esc(s.id)}">No puedo</button></div></div>`).join('')}</div>` : ''}
-    <div class="grupo"><h3>Pedir reemplazo</h3>${mias.length ? `<p class="suave">Toca el día en que no podrás asistir</p><div class="fechas">${mias.map((n) => { const s = pendienteMia(n.fecha);
-    return `<button class="${s ? 'espera' : ''}" data-a="reemplazo" data-v="${n.fecha}" aria-label="${R.fechaLarga(n.fecha)}${s ? ', solicitud enviada' : ', buscar reemplazo'}"><small>${parte(n.fecha, { weekday: 'short' })}</small><b>${Number(n.fecha.slice(8))}</b><small>${s ? ICONO.reloj : parte(n.fecha, { month: 'short' })}</small></button>`; }).join('')}</div>` : '<p class="suave">No tienes guardias reservadas.</p>'}</div>
+    <div class="grupo"><h3>Pedir reemplazo</h3>${mias.length ? `<p class="suave">Toca el día en que no podrás asistir</p><div class="fechas">${mias.map((n) => `<button data-a="reemplazo" data-v="${n.fecha}" aria-label="${R.fechaLarga(n.fecha)}, buscar reemplazo"><small>${parte(n.fecha, { weekday: 'short' })}</small><b>${Number(n.fecha.slice(8))}</b><small>${parte(n.fecha, { month: 'short' })}</small></button>`).join('')}</div>` : '<p class="suave">No tienes días disponibles para pedir reemplazo.</p>'}</div>
     ${env.length ? `<div class="grupo"><h3>Tus solicitudes</h3>${env.map((s) => `<div class="pide"><p><b>${esc(s.destinoNombre)}</b> ${s.estado === 'Cancelada' ? '' : res[s.estado][1]} <span class="et ${res[s.estado][0]}">${s.estado}</span><br><span class="suave">Guardia del ${R.fechaLarga(s.fecha)}</span></p>${s.estado === 'Pendiente' ? `<button class="mini" data-a="cancelar-r" data-v="${esc(s.id)}">Cancelar solicitud</button>` : `<button class="mini" data-a="visto-r" data-v="${esc(s.id)}">Entendido</button>`}</div>`).join('')}</div>` : ''}`, { reemplazos: true });
   if (repintar) $hoja.scrollTop = alto;
 }
@@ -457,7 +457,7 @@ function verRetiro(f) {
   $('.sale', f).textContent = h ? `Retiro a las ${h}:${f.elements.rm.value}` : 'Elige la hora';
 }
 const svg = (d) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const ICONO = { cama: svg('<path d="M3 18V6M3 15h18v3M21 15v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11" r="1.8"/>'), telefono: svg('<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>'), reloj: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),
+const ICONO = { cama: svg('<path d="M3 18V6M3 15h18v3M21 15v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11" r="1.8"/>'), telefono: svg('<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>'),
   cambio: svg('<path d="M4 9h14l-4-4M20 15H6l4 4"/>'), persona: svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>'), flecha: svg('<path d="M9 5l7 7-7 7"/>'), abajo: svg('<path d="M6 9l6 6 6-6"/>'), carro: svg('<path d="M2 7h12v10H2zM14 10h4l4 4v3h-8M5 7V4M11 7V4M4 4h8"/><circle cx="7" cy="18" r="2"/><circle cx="17.5" cy="18" r="2"/>'), listo: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
   calendario: svg('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>'), falta: svg('<circle cx="12" cy="12" r="8.5" stroke-dasharray="3.4 3.3"/><path d="M12 8.5v7M8.5 12h7"/>') };
 // Avance del mes: un tramo por guardia de la obligación (hechas, reservadas y las que faltan).
@@ -496,10 +496,12 @@ function hojaDia(f, repintar = false) {
   else if (f < hoy.fecha) arriba = ficha('f', ICONO.calendario, f === curso ? 'Esta guardia ya comenzó' : 'Esta noche ya pasó');
   else arriba = mal ? ficha('f', ICONO.calendario, mal) : `<button class="p" data-a="reservar" data-v="${f}">Reservar cama</button>`;
   if (real.slice(0, 7) !== f.slice(0, 7) && (mio || !mal)) arriba += `<p class="suave">Esta guardia cuenta para ${new Date(real + 'T12:00:00Z').toLocaleDateString('es-CL', { month: 'long', timeZone: 'UTC' })}.</p>`;
-  const conduce = (b) => (R.tieneUnidad(n, b.id) ? '<span class="et v">Conductor</span>' : '');
   const puedo = mio && yo.conductor && f >= g && !n.cuartelero ? yo.unidades.filter((u) => c.unidades.includes(u) && !n.unidades[u]) : [];
-  const fila = (b) => { const et = `${b === jefe ? '<span class="et a">A Cargo</span>' : ''}${b.calidad && b.calidad !== 'Operativo' ? `<span class="et">${b.calidad}</span>` : ''}${b.r.ext ? `<span class="et">Externo · ${esc(b.compania)}, ${esc(b.cuerpo)}</span>` : ''}${b.r.tipo === 'Parcial' ? `<span class="et">Se retira a las ${b.r.hora}</span>` : ''}${b.r.de ? `<span class="et">Reemplaza a ${nom(b.r.de)}</span>` : ''}${conduce(b)}`;
-    return `<li class="persona">${avatar(b)}<div><b>${esc(R.nombreCorto(b.nombre))}</b>${b.cargo || et ? `<div class="fila chicos">${b.cargo ? `<span class="suave">${esc(b.cargo)}</span>` : ''}${et}</div>` : ''}</div><span class="ins">${ins(b.especialidades)}</span></li>`; };
+  // Al lado del nombre, A Cargo o la calidad; debajo, las especialidades y lo particular de esa noche.
+  const fila = (b) => {
+    const mas = `${b.cargo ? `<span class="suave">${esc(b.cargo)}</span>` : ''}${R.tieneUnidad(n, b.id) ? '<span class="et v">Conductor</span>' : ''}${b.r.ext ? `<span class="et">Externo · ${esc(b.compania)}, ${esc(b.cuerpo)}</span>` : ''}${b.r.tipo === 'Parcial' ? `<span class="et">Se retira a las ${b.r.hora}</span>` : ''}${b.r.de ? `<span class="et">Reemplaza a ${nom(b.r.de)}</span>` : ''}`, letras = ins(b.especialidades);
+    return `<li class="persona dot">${avatar(b)}<div><div class="fila nom"><b>${esc(R.nombreCorto(b.nombre))}</b>${b === jefe ? '<span class="et a">A Cargo</span>' : b.calidad ? `<span class="et">${esc(b.calidad)}</span>` : ''}</div>${letras || mas ? `<div class="fila chicos">${letras ? `<span class="ins">${letras}</span>` : ''}${mas}</div>` : ''}</div></li>`;
+  };
   const des = S.enviados[f] || [], alto = $hoja.scrollTop;
   const dia = R.fechaLarga(f).replace(', ', ' ');
   abrirHoja(`<div class="fila entre dia-cab"><div><h2 class="mes">${dia}</h2></div><button class="mini" data-a="cerrar">Cerrar</button></div>
