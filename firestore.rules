@@ -44,6 +44,8 @@ service cloud.firestore {
       return dia(t) + 'T' + dos(t.hours()) + ':' + dos(t.minutes());
     }
     function noHaPasado(f) { return f >= dia(request.time - duration.value(4, 'h')); }
+    // La guardia termina a las 09:00 o 10:00 del día siguiente. Hasta entonces un conductor puede poner su unidad en servicio.
+    function enCurso(f) { return f >= dia(request.time - duration.value(14, 'h')); }
     function ventana(f) {
       return momento(3) >= f + 'T' + param('ventanaInicio', '21:00')
         && (momento(28) <= f + 'T' + param('ventanaFin', '21:00') || (param('extensiones', {}) is map && momento(4) <= param('extensiones', {}).get(f, '')));
@@ -230,7 +232,8 @@ service cloud.firestore {
 
       allow read: if miembro();
       allow create: if forma() && (admin() || (bombero() && noHaPasado(fecha) && estrena()));
-      allow update: if forma() && (admin() || (bombero() && noHaPasado(fecha) && cambia()));
+      allow update: if forma() && (admin() || (bombero() && cambia()
+        && (noHaPasado(fecha) || (enCurso(fecha) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['unidades'])))));
     }
 
     // ---- Solicitudes de reemplazo: las ven solo quien pide, quien recibe y el Administrador ----

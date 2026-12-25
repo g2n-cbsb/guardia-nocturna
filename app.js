@@ -491,7 +491,7 @@ function hojaDia(f, repintar = false) {
   else arriba = mal ? ficha('f', ICONO.calendario, mal) : `<button class="p" data-a="reservar" data-v="${f}">Reservar cama</button>`;
   if (real.slice(0, 7) !== f.slice(0, 7) && (mio || !mal)) arriba += `<p class="suave">Esta guardia cuenta para ${new Date(real + 'T12:00:00Z').toLocaleDateString('es-CL', { month: 'long', timeZone: 'UTC' })}.</p>`;
   const conduce = (b) => (R.tieneUnidad(n, b.id) ? '<span class="et v">Conductor</span>' : '');
-  const puedo = mio && yo.conductor && f >= hoy.fecha && !n.cuartelero ? yo.unidades.filter((u) => c.unidades.includes(u) && !n.unidades[u]) : [];
+  const puedo = mio && yo.conductor && f >= g && !n.cuartelero ? yo.unidades.filter((u) => c.unidades.includes(u) && !n.unidades[u]) : [];
   const fila = (b) => { const et = `${b === jefe ? '<span class="et a">A Cargo</span>' : ''}${b.calidad && b.calidad !== 'Operativo' ? `<span class="et">${b.calidad}</span>` : ''}${b.r.ext ? `<span class="et">Externo · ${esc(b.compania)}, ${esc(b.cuerpo)}</span>` : ''}${b.r.tipo === 'Parcial' ? `<span class="et">Se retira a las ${b.r.hora}</span>` : ''}${b.r.de ? `<span class="et">Reemplaza a ${nom(b.r.de)}</span>` : ''}${conduce(b)}`;
     return `<li class="persona">${avatar(b)}<div><b>${esc(R.nombreCorto(b.nombre))}</b>${b.cargo || et ? `<div class="fila chicos">${b.cargo ? `<span class="suave">${esc(b.cargo)}</span>` : ''}${et}</div>` : ''}</div><span class="ins">${ins(b.especialidades)}</span></li>`; };
   const des = S.enviados[f] || [], alto = $hoja.scrollTop;

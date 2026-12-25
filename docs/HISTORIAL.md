@@ -37,6 +37,7 @@ Reemplaza a asistenciag2n.netlify.app: reservas de cama, dotación, conductores,
   - Una guardia queda hecha a las 00:00 del día siguiente al que se anotó.
   - De madrugada la app sigue mostrando la guardia en curso, hasta que termina (09:00 o 10:00).
   - Un despacho lleva en el informe la fecha en que ocurrió: a las 23:50 del 24, fecha 24; a las 02:10, fecha 25.
+  - Nadie puede anotarse después de las 00:00 (solo el Administrador lo anota). Un conductor ya anotado sí puede poner su unidad en servicio hasta que termina la guardia (decidido el 25-12-2026).
   - El horario de 01:00 a 10:00 es de las guardias marcadas viernes y sábado en el calendario.
 - La fecha es la del día en que empieza la guardia, guardada como texto. La hora es siempre la de Chile, aunque el teléfono tenga otra zona.
 - Cada noche es **un solo documento** (`noches/{fecha}`) con todos los anotados. Reemplaza a la colección `reservas` de la especificación: así una reserva y su cupo se graban juntos y dos personas no pueden tomar la última cama. El historial queda en la bitácora.
@@ -101,6 +102,7 @@ Reemplaza a asistenciag2n.netlify.app: reservas de cama, dotación, conductores,
 | 2026-12-24 | Un conductor para ambas unidades. **Reglas nuevas.** Resumen: unidades solo para ver y camas en una franja. |
 | 2026-12-24 | Fase 4: informes mensual y por fechas. |
 | 2026-12-24 | Una sola regla de fechas en toda la app: se cuenta con el día siguiente. |
+| 2026-12-25 | El conductor puede poner su unidad en servicio de madrugada. **Reglas nuevas.** |
 
 ## 7. Pendientes
 - Probar la fase 2 en el proyecto real con bomberos inventados.
