@@ -156,9 +156,9 @@ function cuentaNueva() {
 const datosFicha = (b) => `<dl class="datos"><dt>Registro</dt><dd class="mono">${b.registro}</dd><dt>Tipo</dt><dd>${b.tipo}</dd><dt>Calidad</dt><dd>${b.calidad}</dd>
   <dt>Cargo</dt><dd>${esc(b.cargo) || 'Sin cargo'}</dd><dt>Obligación mensual</dt><dd>${b.obligacion ? b.obligacion + ' guardias' : 'Sin obligación mensual'}</dd>
   <dt>Conductor</dt><dd>${b.conductor ? esc(b.unidades.join(' y ')) : 'No'}</dd><dt>Especialidades</dt><dd><span class="ins" style="max-width:none">${ins(b.especialidades) || 'Ninguna'}</span></dd></dl>`;
-const TABS = [['resumen', 'Resumen'], ['reservas', 'Reservas'], ['cuartelero', 'Cuartelero'], ['despachos', 'Despachos'], ['bomberos', 'Bomberos'], ['estadisticas', 'Estadísticas'], ['informes', 'Informes'], ['bitacora', 'Bitácora'], ['config', 'Configuración']];
+const TABS = [['resumen', 'Resumen'], ['reservas', 'Reservas'], ['cuartelero', 'Cuartelero'], ['despachos', 'Despachos'], ['bomberos', 'Bomberos'], ['estadisticas', 'Estadísticas'], ['informes', 'Informes'], ['bitacora', 'Bitácora'], ['config', 'Configuración'], ['mensajes', 'Mensajes animados']];
 function panel() {
-  const P = { resumen: panelResumen, reservas: panelReservas, cuartelero: panelCuartelero, despachos: panelDespachos, bomberos: pantallaBomberos, estadisticas: panelEstadisticas, informes: panelInformes, bitacora: panelBitacora, config: pantallaConfig };
+  const P = { resumen: panelResumen, reservas: panelReservas, cuartelero: panelCuartelero, despachos: panelDespachos, bomberos: pantallaBomberos, estadisticas: panelEstadisticas, informes: panelInformes, mensajes: panelMensajes, bitacora: panelBitacora, config: pantallaConfig };
   const listo = ['bomberos', 'config'].includes(S.tab) || (S.bomberos && S.listo);
   return `${barra(R.nombreCorto(S.cuenta.nombre), TABS.find(([id]) => id === S.tab)[1], '<button class="mini" data-a="menu" aria-haspopup="dialog">Menú</button>')}</header><main class="guardia">${listo ? P[S.tab]() : '<p class="suave">Cargando…</p>'}</main>`;
 }
@@ -610,12 +610,11 @@ function panelResumen() {
   const orden = ['T', ...Object.keys(R.ESPECIALIDADES)], le = Object.values(esp).sort((a, b) => orden.indexOf(a.sigla) - orden.indexOf(b.sigla));
   return `<div class="alto"><div class="fila entre dia-cab"><h1 class="mes">${f !== hoy ? '' : f < a.fecha ? 'En curso, ' : 'Hoy, '}${R.fechaLarga(f).replace(', ', ' ')}</h1><label class="elige" title="Elegir otra fecha">${ICONO.calendario}<input id="dia-r" type="date" value="${f}" aria-label="Elegir fecha"></label></div>
     ${v.length ? `<button class="alerta" data-a="tab" data-v="despachos">${plural(v.length, 'llamado')} sin enviar. Revisar</button>` : ''}
-    <div class="unis">${uni}</div>
-    <dl class="franja-c"><div><dt>Camas</dt><dd><b>${R.ocupadas(n)}</b>/${R.camas(c)}</dd></div><div><dt>Hombres</dt><dd><b>${n.hombres.length}</b>/${c.camasHombres}</dd></div><div><dt>Mujeres</dt><dd><b>${n.mujeres.length}</b>/${c.camasMujeres}</dd></div></dl></div>
+    <div class="unis">${uni}</div></div>
     <div class="cargo">${jefe ? avatar(jefe, 'gr') : `<span class="icono">${ICONO.persona}</span>`}<span><small>Bombero a cargo</small><b>${jefe ? esc(R.nombreCorto(jefe.nombre)) : 'Sin asignar'}</b></span><button class="mini" data-a="noche" data-v="${f}">Editar noche</button></div>
-    <section class="bloque junto"><h2>Dotación de guardia</h2>${filasDotacion(f, n)}${le.length ? `<h3>Especialidades</h3><ul class="esp">${le.map((i) => `<li><span class="in" style="background:${i.color}">${i.sigla}</span><span>${i.nombre}</span><b>${i.k}</b></li>`).join('')}</ul>` : ''}</section>
-    <section class="bloque junto"><h2>Ver los mensajes animados</h2><p class="suave">Vista previa de lo que ve el bombero. Toca de nuevo para ver otra versión.</p><div class="fila"><button class="mini" data-a="ver-fiesta" data-v="cumplio">🎉 Obligación cumplida</button><button class="mini" data-a="ver-fiesta" data-v="guardian">🏅 Guardián Permanente</button></div></section>`;
+    <section class="bloque junto"><h2>Dotación de guardia</h2>${filasDotacion(f, n)}${le.length ? `<h3>Especialidades</h3><ul class="esp">${le.map((i) => `<li><span class="in" style="background:${i.color}">${i.sigla}</span><span>${i.nombre}</span><b>${i.k}</b></li>`).join('')}</ul>` : ''}</section>`;
 }
+const panelMensajes = () => `<h1>Mensajes animados</h1><section class="bloque"><p class="suave">Vista previa de lo que ve el bombero. Toca de nuevo para ver otra versión.</p><div class="ops"><button class="op" data-a="ver-fiesta" data-v="cumplio">Obligación cumplida</button><button class="op" data-a="ver-fiesta" data-v="guardian">Guardián Permanente</button></div></section>`;
 const panelReservas = () => `<p class="suave">Toca una noche para anotar o quitar bomberos, agregar externos y manejar las unidades. Puedes cambiar cualquier fecha.</p>${calendario(R.guardiaActual(R.ahora()), 'noche')}`;
 const panelCuartelero = () => `<p class="suave">Toca una noche para marcar o quitar al Cuartelero (38-2). Con Cuartelero, todas las unidades quedan 0-9.</p>${calendario(R.guardiaActual(R.ahora()), 'cuart')}`;
 
