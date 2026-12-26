@@ -259,6 +259,29 @@ export function conReemplazo(n, origen, b) {
     aCargoManual: n.aCargoManual === origen ? null : n.aCargoManual };
 }
 
+// Deshace el reemplazo de "id", como si nunca lo hubiera pedido. Quien entró solo a cubrirlo sale; quien ya estaba
+// anotado se queda y la noche vuelve a contarle a él. Si quien lo cubría pidió a su vez reemplazo, sigue la cadena.
+export function sinReemplazo(n, id) {
+  const m = { ...n, gente: { ...n.gente }, salio: { ...n.salio } }, origenes = [id]; let o = id, sale = null, queda = null;
+  for (;;) {
+    const x = Object.keys(m.gente).find((k) => m.gente[k].de === o || m.gente[k].por === o);
+    if (x) {
+      const g = m.gente[x];
+      if (g.por === o) { m.gente[x] = { ...g, por: null }; queda = x; }
+      else if (g.por) { m.gente[x] = { ...g, de: g.por, por: null }; queda = x; }
+      else {
+        sale = x; delete m.gente[x]; for (const l of ['hombres', 'mujeres', 'iniciales']) m[l] = m[l].filter((k) => k !== x);
+        m.unidades = Object.fromEntries(Object.entries(m.unidades).filter(([, k]) => k !== x)); if (m.aCargoManual === x) m.aCargoManual = null;
+      }
+      break;
+    }
+    const s = m.salio[o]; if (s?.estado !== 'Reemplazada' || m.salio[s.por]?.estado !== 'Reemplazada' || origenes.includes(s.por)) break;
+    o = s.por; origenes.push(o);
+  }
+  origenes.forEach((k) => { if (m.salio[k]?.estado === 'Reemplazada') delete m.salio[k]; });
+  return { n: m, sale, queda, origenes };
+}
+
 // ---- Fecha de la guardia y fecha real ----
 // En el calendario la guardia lleva el día en que la persona se anota. Para contar se usa la fecha real, el día
 // siguiente, porque se hace pasadas las 00:00: la noche del 31 de enero cuenta para febrero.

@@ -663,8 +663,9 @@ function hojaAnotar(v) {
     <div class="fila"><button data-a="noche" data-v="${f}">Volver</button><button class="enlace" data-a="externo" data-v="${esc(v)}">Viene de otra compañía o cuerpo</button></div>`);
 }
 function hojaAnotarA(v) {
-  const [f, id] = v.split('|'), b = buscarB(id), n = nocheDe(f), av = [R.sinCupo(n, b, S.cfg), n.salio[id]?.estado === 'Reemplazada' ? 'Esa noche consiguió un reemplazo.' : ''].filter(Boolean);
-  abrirHoja(`<div class="fila entre"><div class="quien">${avatar(b, 'gr')}<b>${esc(b.nombre)}</b></div><button class="mini" data-a="cerrar">Cerrar</button></div><p class="suave">${R.fechaLarga(f).replace(', ', ' ')}</p>${av.map((x) => `<p class="ojo">${x} Puedes anotarlo igual.</p>`).join('')}<form data-f="anotar" data-v="${esc(v)}">${campoTipo(false, f)}<p class="error" role="alert"></p><div class="fila"><button class="p">Anotar</button><button type="button" data-a="anotar" data-v="${f}|${b.sexo}">Volver</button></div></form>`);
+  const [f, id] = v.split('|'), b = buscarB(id), n = nocheDe(f), r = R.sinReemplazo(n, id), x = r.sale || r.queda, q = x && esc(R.nombreCorto(nombreDe(x, n))), cupo = R.sinCupo(r.n, b, S.cfg);
+  const av = [x ? `Esa noche lo reemplaza <b>${q}</b>${q.endsWith('.') ? '' : '.'} Si lo anotas, el reemplazo se anula y ${r.sale ? `${q} sale de la dotación` : `${q} sigue en la dotación por su propia guardia`}.` : '', cupo ? `${cupo} Puedes anotarlo igual.` : ''].filter(Boolean);
+  abrirHoja(`<div class="fila entre"><div class="quien">${avatar(b, 'gr')}<b>${esc(b.nombre)}</b></div><button class="mini" data-a="cerrar">Cerrar</button></div><p class="suave">${R.fechaLarga(f).replace(', ', ' ')}</p>${av.map((t) => `<p class="ojo">${t}</p>`).join('')}<form data-f="anotar" data-v="${esc(v)}">${campoTipo(false, f)}<p class="error" role="alert"></p><div class="fila"><button class="p">Anotar</button><button type="button" data-a="anotar" data-v="${f}|${b.sexo}">Volver</button></div></form>`);
 }
 function hojaExterno(v) {
   const [f, sexo] = v.split('|');
@@ -776,7 +777,7 @@ const FORM_A = {
   },
   async quitar(d, v) { const { f, id, n, b } = enNoche(v), m = d.get('motivo').trim(); if (m.length < 3) throw new D.Aviso('Escribe el motivo.'); await D.cambiarNoche(f, 'cancelacion', `${b.nombre}. Motivo: ${m}`, (x) => { if (!x.gente[id]) throw new D.Aviso('Ya no está anotado esa noche.'); return R.sinPersona(x, id, m, b.nombre); }); hojaNoche(f); avisar('Quitado de la noche.'); },
   async anotar(d, v) { const [f, id] = v.split('|'), b = buscarB(id), tipo = d.get('tipo'), h = horaRetiro(d); if (tipo === 'Parcial' && !R.retiroValido(h, f)) throw new D.Aviso('Elige a qué hora se retira.');
-    await D.cambiarNoche(f, 'reserva_creada_admin', b.nombre + (tipo === 'Parcial' ? `, se retira a las ${h}` : ''), (n) => { if (n.gente[id]) throw new D.Aviso('Ya está anotado esa noche.'); return R.conReserva(n, b, tipo, h); }); hojaNoche(f); avisar('Bombero anotado.'); },
+const r = await D.anotarAdmin(b, f, tipo, h, nombreDe); hojaNoche(f); avisar(r.sale || r.queda ? 'Bombero anotado. Reemplazo anulado.' : 'Bombero anotado.'); },
   async externo(d, f) {
     const unidades = d.getAll('unidades'), e = { nombre: d.get('nombre').trim(), compania: d.get('compania').trim(), cuerpo: d.get('cuerpo').trim(), sexo: d.get('sexo'), calidad: d.get('calidad'), conductor: unidades.length > 0, unidades, especialidades: d.getAll('especialidades') }, tipo = d.get('tipo'), h = horaRetiro(d);
     const mal = R.validarExterno(e, S.cfg) || (tipo === 'Parcial' && !R.retiroValido(h, f) ? 'Elige a qué hora se retira.' : ''); if (mal) throw new D.Aviso(mal); const id = D.idExterno();

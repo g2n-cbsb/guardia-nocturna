@@ -129,6 +129,17 @@ export const eliminarDespacho = (d) => N.grabar([del('despachos/' + d.id), anota
 // ==================== Panel Administrador ====================
 // Cambia una noche con la función pura "fn" y deja registro. Todo dentro de una transacción.
 export const cambiarNoche = (fecha, tipo, detalle, fn) => N.transaccion(async (leer) => [set('noches/' + fecha, fn(await noche(leer, fecha))), anotar(tipo, detalle, fecha)]);
+// Anotar a alguien que había conseguido reemplazo deshace ese reemplazo y borra sus solicitudes de esa noche.
+export async function anotarAdmin(b, fecha, tipo, hora, nombre) {
+  const sol = await N.leerDonde('solicitudes', [['fecha', '==', fecha]]); let r;
+  await N.transaccion(async (leer) => {
+    const n = await noche(leer, fecha); exigir(n.gente[b.id] ? 'Ya está anotado esa noche.' : '');
+    r = R.sinReemplazo(n, b.id); const x = r.sale || r.queda;
+    return [set('noches/' + fecha, R.conReserva(r.n, b, tipo, hora)), ...sol.filter((s) => r.origenes.includes(s.origenId)).map((s) => del('solicitudes/' + s.id)),
+      anotar('reserva_creada_admin', b.nombre + (tipo === 'Parcial' ? `, se retira a las ${hora}` : '') + (x ? `. Se anuló el reemplazo de ${nombre(x, n)}` : ''), fecha)];
+  });
+  return r;
+}
 export const idExterno = () => 'ext_' + N.nuevoId();
 const resumenD = (d) => `${d.hora} ${d.clave} ${d.unidad}, ${d.direccion}`;
 export function guardarDespachoAdmin(d, previo, enviado) {
