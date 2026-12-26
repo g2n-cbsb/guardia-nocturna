@@ -149,7 +149,7 @@ function ingreso() {
     <form data-f="clave">${nota}<label>Tu clave personal<input class="clave" name="clave" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required></label>
     <p class="error" role="alert"></p><button class="p">Ingresar</button></form>
     ${N.DEMO ? '<p class="suave" style="text-align:center">Prueba con <b class="mono">demo01</b>, <b class="mono">demo02</b> o <b class="mono">demo03</b></p>' : ''}
-    <button class="enlace" data-a="modo" data-v="admin">Soy Administrador o Teniente Tercero</button></main>`;
+    <button class="enlace" data-a="modo" data-v="admin">Administrador/Teniente</button></main>`;
   const nuevo = S.modo === 'registro';
   return `<main class="centro">${portada(nuevo ? 'Crear cuenta' : 'Administración', nuevo ? 'Solo para quien recibió una invitación' : 'Guardia Nocturna · Berta Cheul de Chain')}
     <form data-f="${nuevo ? 'registro' : 'admin'}">${nota}<label>Correo<input name="correo" type="email" autocomplete="username" value="${N.DEMO && !nuevo ? 'admin@demo.cl' : ''}" required></label>
@@ -172,11 +172,11 @@ const datosFicha = (b) => `<dl class="datos"><dt>Registro</dt><dd class="mono">$
   <dt>Cargo</dt><dd>${esc(b.cargo) || 'Sin cargo'}</dd><dt>Obligación mensual</dt><dd>${b.obligacion ? b.obligacion + ' guardias' : 'Sin obligación mensual'}</dd>
   <dt>Conductor</dt><dd>${b.conductor ? esc(b.unidades.join(' y ')) : 'No'}</dd><dt>Especialidades</dt><dd><span class="ins" style="max-width:none">${ins(b.especialidades) || 'Ninguna'}</span></dd></dl>`;
 const TABS = [['resumen', 'Resumen'], ['reservas', 'Calendario'], ['cuartelero', 'Cuartelero'], ['despachos', 'Despachos'], ['bomberos', 'Bomberos'], ['estadisticas', 'Estadísticas'], ['informes', 'Informes'], ['bitacora', 'Bitácora'], ['config', 'Configuración'], ['mensajes', 'Mensajes animados']];
-const tabs = () => TABS.filter(([id]) => maestro() || !['config', 'mensajes'].includes(id));
+const tabs = () => TABS.filter(([id]) => maestro() || !['bitacora', 'config', 'mensajes'].includes(id));
 function panel() {
   const P = { resumen: panelResumen, reservas: panelReservas, cuartelero: panelCuartelero, despachos: panelDespachos, bomberos: pantallaBomberos, estadisticas: panelEstadisticas, informes: panelInformes, mensajes: panelMensajes, bitacora: panelBitacora, config: pantallaConfig };
   const listo = ['bomberos', 'config'].includes(S.tab) || (S.bomberos && S.listo);
-  return `${barra(R.nombreCorto(S.cuenta.nombre), (maestro() ? '' : 'Tte. Tercero · ') + TABS.find(([id]) => id === S.tab)[1], '<button class="mini" data-a="menu" aria-haspopup="dialog">Menú</button>')}</header><main class="guardia">${listo ? P[S.tab]() : '<p class="suave">Cargando…</p>'}</main>`;
+  return `${barra(R.nombreCorto(S.cuenta.nombre), PERFIL[S.cuenta.rol], '<button class="mini" data-a="menu" aria-haspopup="dialog">Menú</button>')}</header><main class="guardia">${listo ? P[S.tab]() : '<p class="suave">Cargando…</p>'}</main>`;
 }
 
 // ---------- Bomberos ----------
@@ -335,7 +335,7 @@ function pantallaConfig() {
     <p class="suave">Estas imágenes solo salen en el informe. Los bomberos no las ven.</p><p class="error" role="alert"></p><button class="p">Guardar firma</button></form>
     <section class="bloque"><h2>Accesos</h2><div id="admins"></div><form data-f="invitar"><div class="dos"><label>Nombre<input name="nombre" minlength="3" maxlength="100" required></label><label>Correo<input name="correo" type="email" required></label>
     <label>Perfil<select name="rol"><option value="teniente">Teniente Tercero</option><option value="admin">Administrador</option></select></label></div>
-    <p class="suave">El Teniente Tercero maneja el Calendario, el Cuartelero y los despachos. No cambia la nómina ni la configuración.</p><p class="suave">Esa persona toca "Soy Administrador o Teniente Tercero", crea su cuenta con ese mismo correo y acepta la invitación.</p><p class="error" role="alert"></p><button>Invitar</button></form></section>`;
+    <p class="suave">El Teniente Tercero maneja el Calendario, el Cuartelero y los despachos. No cambia la nómina ni la configuración.</p><p class="suave">Esa persona toca "Administrador/Teniente", crea su cuenta con ese mismo correo y acepta la invitación.</p><p class="error" role="alert"></p><button>Invitar</button></form></section>`;
 }
 const fechaCorta = (f) => f.split('-').reverse().join('-');
 const filasExt = () => Object.entries(exts).sort().map(([f, h]) => `<div class="fila entre"><span>Noche ${fechaCorta(f)}, hasta ${fechaCorta(h.slice(0, 10))} ${h.slice(11)}</span><button type="button" class="mini" data-a="ext-menos" data-v="${f}">Quitar</button></div>`).join('');
@@ -641,8 +641,8 @@ function panelResumen() {
     <section class="bloque junto"><h2>Dotación de guardia</h2>${filasDotacion(f, n)}${le.length ? `<h3>Especialidades</h3><ul class="esp">${le.map((i) => `<li><span class="in" style="background:${i.color}">${i.sigla}</span><span>${i.nombre}</span><b>${i.k}</b></li>`).join('')}</ul>` : ''}</section>`;
 }
 const panelMensajes = () => `<h1>Mensajes animados</h1><section class="bloque"><p class="suave">Vista previa de lo que ve el bombero. Toca de nuevo para ver otra versión.</p><div class="ops"><button class="op" data-a="ver-fiesta" data-v="cumplio">Obligación cumplida</button><button class="op" data-a="ver-fiesta" data-v="guardian">Guardián Permanente</button></div></section>`;
-const panelReservas = () => `<p class="suave">Toca una noche para anotar o quitar bomberos, agregar externos y manejar las unidades. Puedes cambiar cualquier fecha.</p>${calendario(R.guardiaActual(R.ahora()), 'noche')}`;
-const panelCuartelero = () => `<p class="suave">Toca una noche para marcar o quitar al Cuartelero (38-2). Con Cuartelero, todas las unidades quedan 0-9.</p>${calendario(R.guardiaActual(R.ahora()), 'cuart')}`;
+const panelReservas = () => `<h1>Calendario</h1><p class="suave">Toca una noche para anotar o quitar bomberos, agregar externos y manejar las unidades. Puedes cambiar cualquier fecha.</p>${calendario(R.guardiaActual(R.ahora()), 'noche')}`;
+const panelCuartelero = () => `<h1>Cuartelero</h1><p class="suave">Toca una noche para marcar o quitar al Cuartelero (38-2). Con Cuartelero, todas las unidades quedan 0-9.</p>${calendario(R.guardiaActual(R.ahora()), 'cuart')}`;
 
 // ---- Ficha de la noche ----
 // La noche como un tablero de camas: cama libre = anotar; persona = cambiar o quitar.
@@ -684,7 +684,7 @@ function hojaExterno(v) {
 }
 
 // ---- Despachos ----
-const filaDesp = (d, venc) => `<li class="con">${avatar(S.bomberos.find((b) => b.id === d.obacId) || { nombre: d.obacNombre })}<div><b>${fechaCorta(R.fechaDespacho(d, S.cfg)).slice(0, 5)}</b> <span class="mono">${d.hora}</span> ${esc(d.clave)} · ${esc(d.unidad)} ${d.estado === 'Enviado' ? '' : '<span class="et r">Sin enviar</span>'}<br><span class="suave">${esc(d.direccion)}<br>OBAC ${esc(R.nombreCorto(d.obacNombre))} · dotación ${d.cantidad}</span><div class="fila chicos">${d.estado === 'Borrador' ? `<button class="mini p" data-a="da-enviar" data-v="${d.id}">Marcar enviado</button>` : ''}<button class="mini" data-a="da-editar" data-v="${d.id}">Editar</button>${maestro() ? `<button class="mini peligro" data-a="da-borrar" data-v="${d.id}">Eliminar</button>` : ''}</div></div></li>`;
+const filaDesp = (d, venc) => `<li class="con">${avatar(S.bomberos.find((b) => b.id === d.obacId) || { nombre: d.obacNombre })}<div><b>${fechaCorta(R.fechaDespacho(d, S.cfg)).slice(0, 5)}</b> <span class="mono">${d.hora}</span> ${esc(d.clave)} · ${esc(d.unidad)} ${d.estado === 'Enviado' ? '' : '<span class="et r">Sin enviar</span>'}<br><span class="suave">${esc(d.direccion)}<br>OBAC ${esc(R.nombreCorto(d.obacNombre))} · dotación ${d.cantidad}</span>${maestro() ? `<div class="fila chicos">${d.estado === 'Borrador' ? `<button class="mini p" data-a="da-enviar" data-v="${d.id}">Marcar enviado</button>` : ''}<button class="mini" data-a="da-editar" data-v="${d.id}">Editar</button><button class="mini peligro" data-a="da-borrar" data-v="${d.id}">Eliminar</button></div>` : ''}</div></li>`;
 function panelDespachos() {
   const v = vencidos(), ids = new Set(v.map((d) => d.id)), l = S.despMes && S.despMes.filter((d) => !ids.has(d.id)).sort((a, b) => b.fecha.localeCompare(a.fecha) || porHora(b, a));
   return `<div class="fila entre"><h1>Despachos</h1><button class="mini p" data-a="da-nuevo">Agregar</button></div>${v.length ? `<section class="bloque"><h2>Sin enviar (${v.length})</h2><p class="suave">Quedaron a medias, por ejemplo por falta de señal.</p><ul class="dota">${v.map((d) => filaDesp(d, true)).join('')}</ul></section>` : ''}
@@ -702,22 +702,9 @@ function hojaDespA(d) {
 
 // ---- Estadísticas ----
 function panelEstadisticas() {
-  const hoy = R.ahora().fecha, e = R.estadisticas(S.noches, S.bomberos, S.mes, hoy), tot = R.camas(S.cfg), form = S.bomberos.filter((b) => b.habilitado && b.calidad !== 'Operativo').sort((a, b) => a.registro - b.registro);
-  const listos = e.cumplimiento.filter((x) => x.hechas >= x.b.obligacion).length;
-  return `<div class="fila entre"><h1>Estadísticas</h1><button class="mini" data-a="csv">Descargar CSV</button></div>${navMes()}
-    <div class="cajas claras"><div><b>${e.promedio.toLocaleString('es-CL', { maximumFractionDigits: 1 })}</b><span>bomberos por noche, en ${e.pasadas} hechas</span></div><div><b>${e.con}</b><span>noches con Cuartelero</span></div><div><b>${e.dias.length - e.con}</b><span>noches sin Cuartelero</span></div></div>
-    <section class="bloque"><h2>Camas ocupadas por noche</h2><div class="graf" style="--n:${e.dias.length}"><span class="tope">${tot} camas</span>${e.dias.map((d) => { const t = `${fechaCorta(d.real).slice(0, 5)}: ${d.ocupadas} de ${tot}${d.cuartelero ? ', con Cuartelero' : ''}`; return `<button class="col ${d.f >= hoy ? 'fut' : ''}" data-a="noche" data-v="${d.f}" data-t="${t}" title="${t}" aria-label="${t}"><i style="height:${Math.min(100, d.ocupadas / tot * 100)}%"></i></button>`; }).join('')}</div>
-      <div class="eje" style="--n:${e.dias.length}" aria-hidden="true">${e.dias.map((d, i) => `<span>${i === 0 || (i + 1) % 5 === 0 ? i + 1 : ''}</span>`).join('')}</div><p class="ley"><span><i class="mu"></i>Hecha</span><span><i class="mu fut"></i>Por venir</span><span>Toca una barra para abrir la noche</span></p><p class="suave">Igual que en el informe, cada guardia lleva la fecha del día siguiente al que se anotó.</p></section>
-    <section class="bloque"><h2>Cumplimiento de la obligación</h2>${e.cumplimiento.length ? `<p class="suave">${listos} de ${e.cumplimiento.length} ya cumplieron. Solo Activos con obligación.</p><ul class="dota">${e.cumplimiento.map((x) => `<li class="cump con">${avatar(x.b)}<div><b>${esc(R.nombreCorto(x.b.nombre))}</b><div class="tramos">${Array.from({ length: x.b.obligacion }, (_, i) => `<i class="${i < x.hechas ? 'h' : i < x.anotadas ? 'r' : ''}"></i>`).join('')}</div></div><span>${x.hechas >= x.b.obligacion ? '<span class="et v">Cumplido</span>' : ''}<b class="mono">${x.hechas}/${x.b.obligacion}</b></span></li>`).join('')}</ul><p class="ley"><span><i class="mu h"></i>Hecha</span><span><i class="mu r"></i>Reservada</span><span><i class="mu v"></i>Falta</span></p>` : '<p class="suave">No hay Activos con obligación.</p>'}</section>
-    <section class="bloque"><h2>Iniciales y Postulantes (${form.length})</h2>${form.length ? `<ul class="dota">${form.map((b) => `<li class="con medio">${avatar(b)}<div><b>${esc(R.nombreCorto(b.nombre))}</b></div><span class="et">${b.calidad}</span></li>`).join('')}</ul>` : '<p class="suave">No hay.</p>'}</section>`;
+  const l = R.avanceMes(S.noches, S.bomberos, S.mes, R.ahora().fecha);
+  return `<h1>Estadísticas</h1>${navMes()}<section class="bloque"><h2>Avance de guardias del mes</h2>${l.length ? `<ul class="dota">${l.map((x) => `<li class="cump con">${avatar(x.b)}<div><b>${esc(R.nombreCorto(x.b.nombre))}</b><div class="tramos">${Array.from({ length: x.b.obligacion }, (_, i) => `<i class="${i < x.hechas ? 'h' : i < x.anotadas ? 'r' : ''}"></i>`).join('')}</div></div><span>${x.hechas >= x.b.obligacion ? '<span class="et v">Cumplido</span>' : ''}<b class="mono">${x.hechas}/${x.b.obligacion}</b></span></li>`).join('')}</ul><p class="ley"><span><i class="mu h"></i>Hecha</span><span><i class="mu r"></i>Reservada</span><span><i class="mu v"></i>Falta</span></p>` : '<p class="suave">No hay Activos con obligación.</p>'}</section>`;
 }
-function csv() {
-  const e = R.estadisticas(S.noches, S.bomberos, S.mes, R.ahora().fecha), q = (v) => `"${String(v).replace(/"/g, '""').replace(/^[=+@-]/, "'$&")}"`, F = [];
-  F.push(['Ocupación por noche'], ['Fecha', 'Camas ocupadas', 'Cuartelero']); e.dias.forEach((d) => F.push([fechaCorta(d.real), d.ocupadas, d.cuartelero ? 'Sí' : 'No']));
-  F.push([], ['Cumplimiento'], ['Registro', 'Nombre', 'Obligación', 'Hechas', 'Reservadas', 'Faltan por reservar']); e.cumplimiento.forEach((x) => F.push([x.b.registro, x.b.nombre, x.b.obligacion, x.hechas, x.anotadas - x.hechas, Math.max(0, x.b.obligacion - x.anotadas)]));
-  descargar('\ufeff' + F.map((f) => f.map(q).join(';')).join('\r\n'), `Estadisticas guardia ${S.mes}.csv`, 'text/csv');
-}
-
 // ---- Informes ----
 const CARGO_FIRMA = 'Teniente Tercero';
 // Nombre de quien firma y sus imágenes. Si la firma guardada es de otra persona, no se usa.
@@ -761,7 +748,7 @@ const EVENTO = { ingreso_admin: 'Ingresó a la app', reserva_creada: 'Reservó c
   foto_cambiada: 'Cambió foto de', foto_quitada: 'Quitó foto de', nomina_importada: 'Importó nómina', clave_asignada: 'Asignó clave', config_editada: 'Cambió configuración', admin_invitado: 'Invitó Administrador', admin_invitacion_anulada: 'Anuló invitación', admin_quitado: 'Quitó Administrador' };
 function panelBitacora() {
   const o = (v, t) => `<button class="mini" data-a="vista" data-v="${v}" aria-pressed="${S.vista === v}">${t}</button>`;
-  return `<h1>Bitácora</h1><p class="suave">${maestro() ? 'Todos los movimientos. Los del Administrador solo los ves tú.' : 'Movimientos de los bomberos y del Teniente Tercero.'}</p>${navMes()}<div class="fila seg">${o('acciones', 'Acciones')}${o('accesos', 'Ingresos por persona')}</div><input id="filtro-b" type="search" placeholder="Buscar persona o acción" aria-label="Buscar" value="${esc(S.filtroB)}"><div id="bita"></div>`;
+  return `<h1>Bitácora</h1><p class="suave">Todos los movimientos. Solo la ve el Administrador.</p>${navMes()}<div class="fila seg">${o('acciones', 'Acciones')}${o('accesos', 'Ingresos por persona')}</div><input id="filtro-b" type="search" placeholder="Buscar persona o acción" aria-label="Buscar" value="${esc(S.filtroB)}"><div id="bita"></div>`;
 }
 function listaBitacora() {
   const el = $('#bita'); if (!el) return; if (!S.bita || !S.bitaM || !S.acce) { el.innerHTML = '<p class="suave">Cargando…</p>'; return; }
@@ -800,7 +787,7 @@ const ACC_A = {
   'pdf-mes': pdfMes,
   async 'sin-foto'(id) { await D.quitarFoto(buscarB(id)); hojaFicha(buscarB(id)); avisar('Foto quitada.'); },
   noche: (f) => hojaNoche(f),
-  menu: () => abrirHoja(`${cab('Menú')}<nav class="secc" aria-label="Secciones">${tabs().map(([id, n]) => `<button data-a="tab" data-v="${id}" ${S.tab === id ? 'aria-current="page"' : ''}>${n}</button>`).join('')}</nav>`), puesto: hojaPuesto, anotar: hojaAnotar, 'anotar-a': hojaAnotarA, externo: hojaExterno, csv,
+  menu: () => abrirHoja(`${cab('Menú')}<nav class="secc" aria-label="Secciones">${tabs().map(([id, n]) => `<button data-a="tab" data-v="${id}" ${S.tab === id ? 'aria-current="page"' : ''}>${n}</button>`).join('')}</nav>`), puesto: hojaPuesto, anotar: hojaAnotar, 'anotar-a': hojaAnotarA, externo: hojaExterno,
   'ver-fiesta'(k) { S.fiesta = (S.fiesta || 0) + 1; festejar(k, S.fiesta % 2 ? S.cfg.grupoAlto : S.cfg.grupoBajo, S.fiesta); },
   async cuart(f) { const pon = !nocheDe(f).cuartelero; await D.cambiarNoche(f, 'cuartelero', pon ? 'Presente' : 'Ausente', (n) => ({ ...n, cuartelero: pon })); avisar(`${fechaCorta(f).slice(0, 5)}: ${pon ? 'con' : 'sin'} Cuartelero.`); },
   async 'unidad-t'(v) {

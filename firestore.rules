@@ -299,7 +299,7 @@ service cloud.firestore {
       allow read: if admin() || teniente() || (bombero() && (resource.data.estado == 'Enviado' || resource.data.creadoPor == yo()));
       allow create: if valido() && (control() || (bombero() && puede(d().fecha) && d().estado == 'Borrador'
         && d().creadoPor == yo() && d().creadoEn == request.time && d().enviadoEn == null));
-      allow update: if valido() && ((control()) || (borradorMio()
+      allow update: if valido() && (admin() || (borradorMio()
         && d().fecha == a().fecha && d().creadoPor == a().creadoPor && d().creadoEn == a().creadoEn
         && ((d().estado == 'Borrador' && d().enviadoEn == null) || (d().estado == 'Enviado' && d().enviadoEn == request.time))));
       allow delete: if admin() || borradorMio();
@@ -307,7 +307,7 @@ service cloud.firestore {
 
     // ---- Registros: se agregan, nunca se modifican ni se borran ----
     match /bitacora/{id} {
-      allow read: if admin() || teniente();
+      allow read: if admin();
       allow create: if (teniente() || (bombero() && request.resource.data.tipo in ['reserva_creada', 'unidad_confirmada',
           'reemplazo_solicitado', 'reemplazo_cancelado', 'reemplazo_rechazado', 'reemplazo_aceptado',
           'despacho_creado', 'despacho_editado', 'despacho_enviado', 'despacho_eliminado']))
@@ -317,7 +317,7 @@ service cloud.firestore {
         && autorValido(request.resource.data.autorNombre)
         && request.resource.data.en == request.time;
     }
-    // Lo que hace el Administrador va aparte: solo él lo puede leer.
+    // Lo que hace el Administrador.
     match /bitacora_admin/{id} {
       allow read: if admin();
       allow create: if admin()
@@ -328,7 +328,7 @@ service cloud.firestore {
         && request.resource.data.en == request.time;
     }
     match /accesos/{id} {
-      allow read: if admin() || teniente();
+      allow read: if admin();
       allow create: if (teniente() || bombero())
         && request.resource.data.keys().hasOnly(['uid', 'bomberoId', 'nombre', 'rol', 'en'])
         && request.resource.data.uid == request.auth.uid

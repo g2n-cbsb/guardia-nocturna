@@ -228,12 +228,8 @@ export function validarExterno(e, c) {
 }
 
 // ---- Estadísticas ----
-export function estadisticas(noches, bomberos, mes, hoy) {
-  const dias = Array.from({ length: diasDelMes(mes) }, (_, i) => { const real = `${mes}-${String(i + 1).padStart(2, '0')}`, f = masDias(real, -1), n = noches[f] || nocheVacia(f); return { f, real, ocupadas: ocupadas(n), cuartelero: n.cuartelero }; });
-  const pasadas = dias.filter((d) => d.f < hoy), todas = Object.values(noches);
-  const cumplimiento = bomberos.filter((b) => b.habilitado && b.tipo === 'Activo' && b.obligacion > 0).sort(porAntiguedad).map((b) => ({ b, ...cuentaMes(todas, b.id, mes, hoy) }));
-  return { dias, pasadas: pasadas.length, promedio: pasadas.length ? pasadas.reduce((s, d) => s + d.ocupadas, 0) / pasadas.length : 0, con: dias.filter((d) => d.cuartelero).length, cumplimiento };
-}
+// Guardias hechas y reservadas en el mes de cada Activo con obligación, por antigüedad.
+export const avanceMes = (noches, bomberos, mes, hoy) => bomberos.filter((b) => b.habilitado && b.tipo === 'Activo' && b.obligacion > 0).sort(porAntiguedad).map((b) => ({ b, ...cuentaMes(Object.values(noches), b.id, mes, hoy) }));
 
 // ---- Reemplazos ----
 export function candidatos(n, yo, bomberos, c, a) {
