@@ -17,6 +17,28 @@
   <div id="app"><main class="centro"><p class="suave">Cargando…</p></main></div>
   <dialog id="hoja"></dialog>
   <div id="aviso" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js"></script>
+  <script type="module">
+    // Busca la versión publicada. Si es otra, baja los archivos de nuevo (el navegador los guarda 10 minutos) y recarga.
+    const ARCHIVOS = ['./', 'styles.css', 'app.js', 'reglas.js', 'datos.js', 'nube.js', 'config.js', 'informes.js'];
+    const guardada = () => { try { return localStorage.getItem('g2n-version'); } catch { return null; } };
+    async function hayNueva() {
+      const r = await fetch('version.txt?' + Date.now(), { cache: 'no-store', signal: AbortSignal.timeout(4000) }), v = r.ok ? (await r.text()).trim() : '';
+      return /^[0-9a-f]{12}$/.test(v) && v !== guardada() ? v : '';
+    }
+    async function actualizar(v) {
+      const l = await Promise.all(ARCHIVOS.map((f) => fetch(f, { cache: 'reload', signal: AbortSignal.timeout(15000) }))); if (l.some((r) => !r.ok)) return false;
+      try { localStorage.setItem('g2n-version', v); } catch { return false; }
+      if (guardada() !== v) return false; // sin esto, un teléfono que no guarda datos recargaría sin parar
+      location.reload(); return true;
+    }
+    let listo = false; try { const v = await hayNueva(); listo = v && await actualizar(v); } catch { /* sin conexión: se abre la copia guardada */ }
+    if (!listo) {
+      await import('./app.js');
+      // Al volver a la app, si hay versión nueva y no hay una ventana abierta ni algo escrito, se actualiza.
+      document.addEventListener('visibilitychange', async () => {
+        if (document.hidden) return; try { const v = await hayNueva(); if (v && !document.querySelector('dialog[open]') && ![...document.querySelectorAll('input,textarea')].some((i) => i.value !== i.defaultValue)) await actualizar(v); } catch { /* se intenta la próxima vez */ }
+      });
+    }
+  </script>
 </body>
 </html>
