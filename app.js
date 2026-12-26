@@ -36,7 +36,10 @@ function pedirFoto(k) {
 }
 const verFotos = new IntersectionObserver((l) => l.forEach((x) => { if (x.isIntersecting) { verFotos.unobserve(x.target); pedirFoto(x.target.dataset.foto); } }), { rootMargin: '150px' });
 new MutationObserver(() => document.querySelectorAll('[data-foto]:not([data-foto=""]):not([data-lista])').forEach((e) => { e.dataset.lista = ''; verFotos.observe(e); })).observe(document.body, { childList: true, subtree: true });
-const esAdmin = () => S.cuenta?.rol === 'admin';
+// Tres perfiles: bombero, admin (maestro) y teniente (Teniente Tercero). Los dos últimos comparten el panel.
+const esAdmin = () => ['admin', 'teniente'].includes(S.cuenta?.rol), maestro = () => S.cuenta?.rol === 'admin';
+const PERFIL = { admin: 'Administrador', teniente: 'Teniente Tercero', bombero: 'Bombero' };
+const porPartir = () => S.cuenta?.rol === 'teniente' && R.ahora().fecha <= S.cuenta.noche; // su acceso aún no comienza
 
 // ---------- Sesión ----------
 function cortar() { Object.values(subs).forEach((f) => f()); subs = {}; }
@@ -44,6 +47,7 @@ function limpiar() { cortar(); Object.assign(S, { cuenta: undefined, ficha: unde
 async function salir(nota = '') { S.nota = nota; cerrarHoja(); await N.salir(); }
 
 function alUsuario(u) {
+  if (u && S.modo === 'registro') S.modo = 'admin'; // ya creó su cuenta: al salir vuelve a Ingresar
   limpiar(); S.user = u; S.nota = u ? '' : S.nota; ultima = Date.now(); marcar(true);
   if (!u) { cerrarHoja(); return pintar(); }
   subs.cuenta = N.escuchar('cuentas/' + u.uid, (c) => {
@@ -53,7 +57,7 @@ function alUsuario(u) {
       if (!u.email.includes('@') || u.email.endsWith('@bombero.example.com')) return salir('Esa clave ya no está vigente. Pide la nueva al Administrador.');
       return sinCuenta(u);
     }
-    if (c.rol === 'admin') { if (!subs.bomberos) entrarAdmin(); } else if (!subs.ficha) entrarBombero(c.bomberoId);
+    if (esAdmin()) { if (!subs.bomberos && !porPartir()) entrarAdmin(); } else if (!subs.ficha) entrarBombero(c.bomberoId);
     pintar();
   }, falla);
   pintar();
@@ -66,13 +70,13 @@ function tomarConfig() { subs.cfg = N.escuchar('config/general', (c) => { S.cfg 
 function anotarIngreso(rol) { if (recienEntro) { recienEntro = false; D.registrarAcceso(rol).catch(() => {}); } }
 
 function entrarAdmin() {
-  D.fijarAutor({ uid: S.user.uid, nombre: S.cuenta.nombre, bomberoId: null });
-  anotarIngreso('admin'); tomarConfig();
+  D.fijarAutor({ uid: S.user.uid, nombre: S.cuenta.nombre, bomberoId: null, rol: S.cuenta.rol, noche: S.cuenta.noche });
+  anotarIngreso(S.cuenta.rol); tomarConfig();
   subs.bomberos = N.escuchar('bomberos', (l) => { S.bomberos = l; pintarLista(); refrescar(); }, falla);
   const hoy = R.ahora().fecha; S.dia = R.guardiaActual(R.ahora()); S.mes = hoy.slice(0, 7); seguirNoches('actual', R.masDias(S.mes + '-01', -1), S.mes + '-31');
   subs.vencer = N.escucharDonde('despachos', [['estado', '==', 'Borrador']], (l) => { S.vencer = l; refrescar(); }, falla);
-  subs.cuentas = N.escuchar('cuentas', (l) => { S.cuentas = l; pintarLista(); pintarAdmins(); }, falla);
-  subs.invitaciones = N.escuchar('invitaciones', (l) => { S.invitaciones = l; pintarAdmins(); }, falla);
+  if (maestro()) subs.cuentas = N.escuchar('cuentas', (l) => { S.cuentas = l; pintarLista(); pintarAdmins(); }, falla);
+  if (maestro()) subs.invitaciones = N.escuchar('invitaciones', (l) => { S.invitaciones = l; pintarAdmins(); }, falla);
   subs.firma = N.escuchar('config/firma', (f) => { S.firma = f; }, falla);
 }
 function entrarBombero(id) {
@@ -135,7 +139,8 @@ function pantalla() {
   if (!S.user) return ingreso();
   if (S.cuenta === undefined) return '<main class="centro"><p class="suave">Cargando…</p></main>';
   if (!S.cuenta) return cuentaNueva();
-  if (S.cuenta.rol === 'admin') return panel();
+  if (porPartir()) return `<main class="centro">${portada('Teniente Tercero', `Tu cuenta está lista, ${esc(S.cuenta.nombre)}. Podrás entrar desde el ${R.fechaLarga(R.diaReal(S.cuenta.noche)).replace(', ', ' ')}.`)}<button data-a="salir">Salir</button></main>`;
+  if (esAdmin()) return panel();
   if (S.ficha === undefined) return '<main class="centro"><p class="suave">Cargando…</p></main>';
   if (!S.ficha?.habilitado) return `<main class="centro">${portada('Sin acceso', 'Tu cuenta está dada de baja. Contacta al administrador.')}<button data-a="salir">Salir</button></main>`;
   return inicioBombero();
@@ -146,9 +151,9 @@ function ingreso() {
     <form data-f="clave">${nota}<label>Tu clave personal<input class="clave" name="clave" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required></label>
     <p class="error" role="alert"></p><button class="p">Ingresar</button></form>
     ${N.DEMO ? '<p class="suave" style="text-align:center">Prueba con <b class="mono">demo01</b>, <b class="mono">demo02</b> o <b class="mono">demo03</b></p>' : ''}
-    <button class="enlace" data-a="modo" data-v="admin">Soy Administrador</button></main>`;
+    <button class="enlace" data-a="modo" data-v="admin">Soy Administrador o Teniente Tercero</button></main>`;
   const nuevo = S.modo === 'registro';
-  return `<main class="centro">${portada(nuevo ? 'Crear cuenta' : 'Administración', nuevo ? 'Solo para Administradores' : 'Guardia Nocturna · Berta Cheul de Chain')}
+  return `<main class="centro">${portada(nuevo ? 'Crear cuenta' : 'Administración', nuevo ? 'Solo para quien recibió una invitación' : 'Guardia Nocturna · Berta Cheul de Chain')}
     <form data-f="${nuevo ? 'registro' : 'admin'}">${nota}<label>Correo<input name="correo" type="email" autocomplete="username" value="${N.DEMO && !nuevo ? 'admin@demo.cl' : ''}" required></label>
     <label>Contraseña<input name="pass" type="password" minlength="${nuevo ? 10 : 6}" autocomplete="${nuevo ? 'new-password' : 'current-password'}" value="${N.DEMO && !nuevo ? 'demo123' : ''}" required>${nuevo ? '<span class="ayuda">Mínimo 10 caracteres.</span>' : ''}</label>
     <p class="error" role="alert"></p><button class="p">${nuevo ? 'Crear cuenta' : 'Ingresar'}</button></form>
@@ -162,27 +167,28 @@ function cuentaNueva() {
   if (S.inicial === undefined) return '<main class="centro"><p class="suave">Cargando…</p></main>';
   if (!S.inicial) return `<main class="centro">${portada('Primer Administrador', 'Esta cuenta administrará la app. Se hace una sola vez.')}
     <form data-f="primero"><label>Tu nombre<input name="nombre" minlength="3" maxlength="100" autocomplete="name" required></label><p class="error" role="alert"></p><button class="p">Quedar como Administrador</button></form>${fin}`;
-  if (S.invitacion) return `<main class="centro">${portada('Invitación', `Te invitaron a administrar la app como ${esc(S.invitacion.nombre)}.`)}<button class="p" data-a="aceptar">Aceptar</button>${fin}`;
+  if (S.invitacion) return `<main class="centro">${portada('Invitación', `${esc(S.invitacion.nombre)}, te invitaron con el perfil ${PERFIL[S.invitacion.rol || 'admin']}.`)}<button class="p" data-a="aceptar">Aceptar</button>${fin}`;
   return `<main class="centro">${portada('Sin acceso', 'Este correo no está autorizado. Pide a un Administrador que te invite.')}${fin}`;
 }
 const datosFicha = (b) => `<dl class="datos"><dt>Registro</dt><dd class="mono">${b.registro}</dd><dt>Tipo</dt><dd>${b.tipo}</dd><dt>Calidad</dt><dd>${b.calidad}</dd>
   <dt>Cargo</dt><dd>${esc(b.cargo) || 'Sin cargo'}</dd><dt>Obligación mensual</dt><dd>${b.obligacion ? b.obligacion + ' guardias' : 'Sin obligación mensual'}</dd>
   <dt>Conductor</dt><dd>${b.conductor ? esc(b.unidades.join(' y ')) : 'No'}</dd><dt>Especialidades</dt><dd><span class="ins" style="max-width:none">${ins(b.especialidades) || 'Ninguna'}</span></dd></dl>`;
 const TABS = [['resumen', 'Resumen'], ['reservas', 'Calendario'], ['cuartelero', 'Cuartelero'], ['despachos', 'Despachos'], ['bomberos', 'Bomberos'], ['estadisticas', 'Estadísticas'], ['informes', 'Informes'], ['bitacora', 'Bitácora'], ['config', 'Configuración'], ['mensajes', 'Mensajes animados']];
+const tabs = () => TABS.filter(([id]) => maestro() || !['config', 'mensajes'].includes(id));
 function panel() {
   const P = { resumen: panelResumen, reservas: panelReservas, cuartelero: panelCuartelero, despachos: panelDespachos, bomberos: pantallaBomberos, estadisticas: panelEstadisticas, informes: panelInformes, mensajes: panelMensajes, bitacora: panelBitacora, config: pantallaConfig };
   const listo = ['bomberos', 'config'].includes(S.tab) || (S.bomberos && S.listo);
-  return `${barra(R.nombreCorto(S.cuenta.nombre), TABS.find(([id]) => id === S.tab)[1], '<button class="mini" data-a="menu" aria-haspopup="dialog">Menú</button>')}</header><main class="guardia">${listo ? P[S.tab]() : '<p class="suave">Cargando…</p>'}</main>`;
+  return `${barra(R.nombreCorto(S.cuenta.nombre), (maestro() ? '' : 'Tte. Tercero · ') + TABS.find(([id]) => id === S.tab)[1], '<button class="mini" data-a="menu" aria-haspopup="dialog">Menú</button>')}</header><main class="guardia">${listo ? P[S.tab]() : '<p class="suave">Cargando…</p>'}</main>`;
 }
 
 // ---------- Bomberos ----------
 function pantallaBomberos() {
   const o = (v, n) => `<option value="${v}" ${S.ver === v ? 'selected' : ''}>${n}</option>`;
-  return `<div class="fila entre"><h1>Bomberos</h1><div class="fila"><button class="mini" data-a="importar">Importar Excel</button><button class="mini" data-a="claves">Cargar claves</button><button class="mini p" data-a="nuevo">Agregar</button></div></div>
+  return `<div class="fila entre"><h1>Bomberos</h1>${maestro() ? '<div class="fila"><button class="mini" data-a="importar">Importar Excel</button><button class="mini" data-a="claves">Cargar claves</button><button class="mini p" data-a="nuevo">Agregar</button></div>' : ''}</div>
     <div class="fila"><input class="crece" id="buscar" type="search" placeholder="Buscar por nombre o registro" aria-label="Buscar" value="${esc(S.buscar)}">
-    <select id="ver" aria-label="Mostrar" style="width:auto">${o('habilitados', 'Habilitados')}${o('sinclave', 'Sin clave')}${o('baja', 'Dados de baja')}${o('todos', 'Todos')}</select></div><div id="lista"></div>`;
+    <select id="ver" aria-label="Mostrar" style="width:auto">${o('habilitados', 'Habilitados')}${maestro() ? o('sinclave', 'Sin clave') : ''}${o('baja', 'Dados de baja')}${o('todos', 'Todos')}</select></div><div id="lista"></div>`;
 }
-const tieneClave = (b) => S.cuentas.some((c) => c.bomberoId === b.id);
+const tieneClave = (b) => !maestro() || S.cuentas.some((c) => c.bomberoId === b.id);
 function pintarLista() {
   const el = $('#lista'); if (!el) return;
   if (!S.bomberos) { el.innerHTML = '<p class="suave">Cargando…</p>'; return; }
@@ -200,6 +206,7 @@ const buscarB = (id) => S.bomberos.find((b) => b.id === id);
 const cab = (t) => `<div class="fila entre"><h2>${t}</h2><button class="mini" data-a="cerrar">Cerrar</button></div>`;
 
 function hojaFicha(b) {
+  if (!maestro()) return abrirHoja(`${cab(esc(b.nombre))}<div class="fila foto-f">${avatar(b, 'xl')}<span class="et ${b.habilitado ? 'v' : 'r'}">${b.habilitado ? 'Habilitado' : 'Dado de baja'}</span></div>${datosFicha(b)}`);
   abrirHoja(`${cab(esc(b.nombre))}<div class="fila foto-f">${avatar(b, 'xl')}<div><label class="sube">${b.foto ? 'Cambiar foto' : 'Subir foto'}<input type="file" accept="image/*" data-fotode="${b.id}"></label>${b.foto ? `<button class="enlace" data-a="sin-foto" data-v="${b.id}">Quitar foto</button>` : ''}</div></div><p class="error" role="alert"></p><div class="fila"><span class="et ${b.habilitado ? 'v' : 'r'}">${b.habilitado ? 'Habilitado' : 'Dado de baja'}</span><span class="et ${tieneClave(b) ? 'v' : 'r'}">${tieneClave(b) ? 'Con clave' : 'Sin clave'}</span></div>${datosFicha(b)}
     <div class="fila"><button class="p" data-a="editar" data-v="${b.id}">Editar ficha</button>${b.habilitado ? `<button data-a="clave" data-v="${b.id}">${tieneClave(b) ? 'Cambiar clave' : 'Crear clave'}</button>` : ''}</div>
     <div class="fila"><button data-a="estado" data-v="${b.id}">${b.habilitado ? 'Dar de baja' : 'Reactivar'}</button><button class="peligro" data-a="eliminar" data-v="${b.id}">Eliminar</button></div>`);
@@ -313,7 +320,7 @@ async function crearClaves() {
 // ---------- Configuración ----------
 let imagenes = {}, exts = {};
 function pantallaConfig() {
-  const c = S.cfg, f = S.firma || {}; imagenes = { firma: f.firma || '', timbre: f.timbre || '' }; exts = { ...c.extensiones };
+  const c = S.cfg, f = S.firma || {}, hoy = R.ahora().fecha; imagenes = { firma: f.firma || '', timbre: f.timbre || '' }; exts = { ...c.extensiones };
   const num = (n, t, a = '') => `<label>${t}<input name="${n}" type="number" inputmode="numeric" min="0" value="${c[n]}" required>${a && `<span class="ayuda">${a}</span>`}</label>`;
   const hora = (n, t, a = '') => `<label>${t}<input name="${n}" type="time" value="${c[n]}" required>${a && `<span class="ayuda">${a}</span>`}</label>`;
   return `<h1>Configuración</h1><form data-f="config"><section class="bloque"><h2>Camas y obligación</h2><div class="dos">${num('camasHombres', 'Camas hombres')}${num('camasMujeres', 'Camas mujeres')}${num('maxIniciales', 'Máx. Iniciales y Postulantes por noche')}
@@ -327,17 +334,18 @@ function pantallaConfig() {
     <label>Texto de introducción del informe<textarea name="introInforme" maxlength="5000" placeholder="Cita de la Orden del Día">${esc(c.introInforme)}</textarea></label><p class="error" role="alert"></p><button class="p">Guardar configuración</button></section></form>
     <form data-f="firma" class="bloque"><h2>Firma del informe mensual</h2><p class="suave">Firma el Teniente 3° de la nómina. Escribe de quién es la imagen: si cambia el titular, la app deja de usarla.</p><div class="dos"><label>Nombre del dueño de la firma<input name="nombre" maxlength="100" value="${esc(f.nombre)}"></label><label>Cargo<input name="cargo" maxlength="100" value="${esc(f.cargo)}"></label></div>
     <div class="dos">${['firma', 'timbre'].map((k) => `<div class="campo"><label>${k === 'firma' ? 'Imagen de la firma' : 'Imagen del timbre'}<input type="file" accept="image/*" data-img="${k}"></label><div id="v-${k}">${vista(k)}</div></div>`).join('')}</div>
-    <p class="suave">Solo los Administradores pueden ver estas imágenes.</p><p class="error" role="alert"></p><button class="p">Guardar firma</button></form>
-    <section class="bloque"><h2>Administradores</h2><div id="admins"></div><form data-f="invitar"><div class="dos"><label>Nombre<input name="nombre" minlength="3" maxlength="100" required></label><label>Correo<input name="correo" type="email" required></label></div>
-    <p class="suave">Esa persona crea su cuenta en "Soy Administrador" con el mismo correo y acepta la invitación.</p><p class="error" role="alert"></p><button>Invitar Administrador</button></form></section>`;
+    <p class="suave">Estas imágenes solo salen en el informe. Los bomberos no las ven.</p><p class="error" role="alert"></p><button class="p">Guardar firma</button></form>
+    <section class="bloque"><h2>Accesos</h2><div id="admins"></div><form data-f="invitar"><div class="dos"><label>Nombre<input name="nombre" minlength="3" maxlength="100" required></label><label>Correo<input name="correo" type="email" required></label>
+    <label>Perfil<select name="rol"><option value="teniente">Teniente Tercero</option><option value="admin">Administrador</option></select></label><label class="solo-t">Puede entrar desde<input name="desde" type="date" value="${hoy > '2027-01-01' ? hoy : '2027-01-01'}" required></label></div>
+    <p class="suave solo-t">Maneja el Calendario, el Cuartelero y los despachos desde esa fecha. No cambia la nómina ni la configuración.</p><p class="suave">Esa persona toca "Soy Administrador o Teniente Tercero", crea su cuenta con ese mismo correo y acepta la invitación.</p><p class="error" role="alert"></p><button>Invitar</button></form></section>`;
 }
 const fechaCorta = (f) => f.split('-').reverse().join('-');
 const filasExt = () => Object.entries(exts).sort().map(([f, h]) => `<div class="fila entre"><span>Noche ${fechaCorta(f)}, hasta ${fechaCorta(h.slice(0, 10))} ${h.slice(11)}</span><button type="button" class="mini" data-a="ext-menos" data-v="${f}">Quitar</button></div>`).join('');
 const vista = (k) => (imagenes[k] ? `<div class="fila"><img class="img" src="${esc(imagenes[k])}" alt="${k}"><button type="button" class="mini" data-a="sin-img" data-v="${k}">Quitar</button></div>` : '<span class="ayuda">Sin imagen</span>');
 function pintarAdmins() {
   const el = $('#admins'); if (!el) return;
-  el.innerHTML = '<ul class="lista">' + S.cuentas.filter((c) => c.rol === 'admin').map((c) => `<li class="fila entre" style="padding:10px 14px"><span><b>${esc(c.nombre)}</b><br><span class="suave">${esc(c.correo)}</span></span>${c.id === S.user.uid ? '<span class="et">Tú</span>' : `<button class="mini peligro" data-a="quitar-admin" data-v="${c.id}">Quitar</button>`}</li>`).join('')
-    + S.invitaciones.map((i) => `<li class="fila entre" style="padding:10px 14px"><span><b>${esc(i.nombre)}</b><br><span class="suave">${esc(i.id)} · invitación pendiente</span></span><button class="mini" data-a="anular" data-v="${esc(i.id)}">Anular</button></li>`).join('') + '</ul>';
+  el.innerHTML = '<ul class="lista">' + S.cuentas.filter((c) => PERFIL[c.rol] && c.rol !== 'bombero').map((c) => `<li class="fila entre" style="padding:10px 14px"><span><b>${esc(c.nombre)}</b><br><span class="suave">${PERFIL[c.rol]}${c.noche ? ' desde el ' + fechaCorta(R.diaReal(c.noche)) : ''}<br>${esc(c.correo)}</span></span>${c.id === S.user.uid ? '<span class="et">Tú</span>' : `<button class="mini peligro" data-a="quitar-admin" data-v="${c.id}">Quitar</button>`}</li>`).join('')
+    + S.invitaciones.map((i) => `<li class="fila entre" style="padding:10px 14px"><span><b>${esc(i.nombre)}</b><br><span class="suave">${PERFIL[i.rol || 'admin']}${i.noche ? ' desde el ' + fechaCorta(R.diaReal(i.noche)) : ''} · invitación pendiente<br>${esc(i.id)}</span></span><button class="mini" data-a="anular" data-v="${esc(i.id)}">Anular</button></li>`).join('') + '</ul>';
 }
 // Recorta la foto en cuadrado (un poco hacia arriba, donde suele estar la cara) y la reduce.
 async function retrato(archivo) {
@@ -677,7 +685,7 @@ function hojaExterno(v) {
 }
 
 // ---- Despachos ----
-const filaDesp = (d, venc) => `<li class="con">${avatar(S.bomberos.find((b) => b.id === d.obacId) || { nombre: d.obacNombre })}<div><b>${fechaCorta(R.fechaDespacho(d, S.cfg)).slice(0, 5)}</b> <span class="mono">${d.hora}</span> ${esc(d.clave)} · ${esc(d.unidad)} ${d.estado === 'Enviado' ? '' : '<span class="et r">Sin enviar</span>'}<br><span class="suave">${esc(d.direccion)}<br>OBAC ${esc(R.nombreCorto(d.obacNombre))} · dotación ${d.cantidad}</span><div class="fila chicos">${d.estado === 'Borrador' ? `<button class="mini p" data-a="da-enviar" data-v="${d.id}">Marcar enviado</button>` : ''}<button class="mini" data-a="da-editar" data-v="${d.id}">Editar</button><button class="mini peligro" data-a="da-borrar" data-v="${d.id}">Eliminar</button></div></div></li>`;
+const filaDesp = (d, venc) => `<li class="con">${avatar(S.bomberos.find((b) => b.id === d.obacId) || { nombre: d.obacNombre })}<div><b>${fechaCorta(R.fechaDespacho(d, S.cfg)).slice(0, 5)}</b> <span class="mono">${d.hora}</span> ${esc(d.clave)} · ${esc(d.unidad)} ${d.estado === 'Enviado' ? '' : '<span class="et r">Sin enviar</span>'}<br><span class="suave">${esc(d.direccion)}<br>OBAC ${esc(R.nombreCorto(d.obacNombre))} · dotación ${d.cantidad}</span><div class="fila chicos">${d.estado === 'Borrador' ? `<button class="mini p" data-a="da-enviar" data-v="${d.id}">Marcar enviado</button>` : ''}<button class="mini" data-a="da-editar" data-v="${d.id}">Editar</button>${maestro() ? `<button class="mini peligro" data-a="da-borrar" data-v="${d.id}">Eliminar</button>` : ''}</div></div></li>`;
 function panelDespachos() {
   const v = vencidos(), ids = new Set(v.map((d) => d.id)), l = S.despMes && S.despMes.filter((d) => !ids.has(d.id)).sort((a, b) => b.fecha.localeCompare(a.fecha) || porHora(b, a));
   return `<div class="fila entre"><h1>Despachos</h1><button class="mini p" data-a="da-nuevo">Agregar</button></div>${v.length ? `<section class="bloque"><h2>Sin enviar (${v.length})</h2><p class="suave">Quedaron a medias, por ejemplo por falta de señal.</p><ul class="dota">${v.map((d) => filaDesp(d, true)).join('')}</ul></section>` : ''}
@@ -724,7 +732,7 @@ function panelInformes() {
   if (!f.titular) ojo.push(f.nombre ? `Nadie tiene el cargo Teniente 3° en la nómina. Firmará ${esc(f.nombre)}, según Configuración.` : 'Nadie tiene el cargo Teniente 3° en la nómina: el informe saldrá sin nombre de quien firma.');
   if (f.ajena) ojo.push(`La firma guardada es de ${esc(f.ajena)}, no del Teniente 3° actual. No se incluirá hasta que la cambies en Configuración.`);
   else if (!f.firma) ojo.push('No hay imagen de firma: quedará la línea para firmar a mano.');
-  if (!S.cfg.introInforme) ojo.push('Falta el texto de introducción con la cita de la Orden del Día. Se escribe en Configuración.');
+  if (!S.cfg.introInforme) ojo.push(`Falta el texto de introducción con la cita de la Orden del Día. ${maestro() ? 'Se escribe' : 'El Administrador lo escribe'} en Configuración.`);
   const r = I.rangoMes(S.mes);
   return `<h1>Informes</h1>${navMes()}<section class="bloque"><h2>Informe mensual</h2><p class="suave">Asistencia por grupo, conductores, beneficio de cuota de guardián y despachos, con firma y timbre.</p>${ojo.map((x) => `<p class="ojo">${x}</p>`).join('')}<div><button class="p" data-a="pdf-mes">Descargar PDF</button></div></section>
     <form class="bloque" data-f="rango"><h2>Asistencia por fechas</h2><div class="dos"><label>Desde<input name="desde" type="date" value="${r.desde}" required></label><label>Hasta<input name="hasta" type="date" value="${r.hasta}" required></label></div><p class="error" role="alert"></p><div class="fila"><button class="p" name="t" value="pdf">Descargar PDF</button><button name="t" value="excel">Descargar Excel</button></div></form>
@@ -754,14 +762,14 @@ const EVENTO = { reserva_creada: 'Reservó cama', reserva_creada_admin: 'Anotó 
   foto_cambiada: 'Cambió foto de', foto_quitada: 'Quitó foto de', nomina_importada: 'Importó nómina', clave_asignada: 'Asignó clave', config_editada: 'Cambió configuración', admin_invitado: 'Invitó Administrador', admin_invitacion_anulada: 'Anuló invitación', admin_quitado: 'Quitó Administrador' };
 function panelBitacora() {
   const o = (v, t) => `<button class="mini" data-a="vista" data-v="${v}" aria-pressed="${S.vista === v}">${t}</button>`;
-  return `<h1>Bitácora</h1>${navMes()}<div class="fila seg">${o('acciones', 'Acciones')}${o('accesos', 'Ingresos por persona')}</div><input id="filtro-b" type="search" placeholder="Buscar persona o acción" aria-label="Buscar" value="${esc(S.filtroB)}"><div id="bita"></div>`;
+  return `<h1>Bitácora</h1><p class="suave">Registra lo que hacen los bomberos y el Teniente Tercero. Los cambios del Administrador no se registran.</p>${navMes()}<div class="fila seg">${o('acciones', 'Acciones')}${o('accesos', 'Ingresos por persona')}</div><input id="filtro-b" type="search" placeholder="Buscar persona o acción" aria-label="Buscar" value="${esc(S.filtroB)}"><div id="bita"></div>`;
 }
 function listaBitacora() {
   const el = $('#bita'); if (!el) return; if (!S.bita || !S.acce) { el.innerHTML = '<p class="suave">Cargando…</p>'; return; }
   const q = R.normal(S.filtroB), va = (...t) => !q || R.normal(t.join(' ')).includes(q); let h;
   if (S.vista === 'accesos') {
     const m = new Map(); S.acce.forEach((a) => { const x = m.get(a.uid) || { nombre: a.nombre, rol: a.rol, k: 0, en: a.en }; x.k++; m.set(a.uid, x); });
-    h = [...m.values()].filter((x) => va(x.nombre)).sort((a, b) => b.k - a.k).map((x) => `<li><div><b>${esc(x.nombre)}</b><br><span class="suave">${x.rol === 'admin' ? 'Administrador' : 'Bombero'} · último ${cuando(x.en)}</span></div><span>${plural(x.k, 'ingreso')}</span></li>`);
+    h = [...m.values()].filter((x) => va(x.nombre)).sort((a, b) => b.k - a.k).map((x) => `<li><div><b>${esc(x.nombre)}</b><br><span class="suave">${PERFIL[x.rol]} · último ${cuando(x.en)}</span></div><span>${plural(x.k, 'ingreso')}</span></li>`);
   } else h = [...S.bita.map((b) => ({ en: b.en, q: b.autorNombre, t: EVENTO[b.tipo] || b.tipo, d: b.detalle, f: b.fecha })), ...S.acce.map((a) => ({ en: a.en, q: a.nombre, t: 'Ingresó a la app', d: '' }))].sort((a, b) => aFecha(b.en) - aFecha(a.en)).filter((x) => va(x.q, x.t, x.d))
     .map((x) => `<li><div><b>${esc(x.t)}</b> ${esc(x.d)}${x.f ? ` <span class="et">Noche ${fechaCorta(x.f).slice(0, 5)}</span>` : ''}<br><span class="suave">${esc(x.q)}</span></div><span class="mono suave">${cuando(x.en)}</span></li>`);
   const max = 300; el.innerHTML = `<section class="bloque">${h.length ? `<p class="suave">${plural(h.length, 'registro')}${h.length > max ? `, se muestran los ${max} más recientes. Usa el buscador para ver otros` : ''}</p><ul class="dota">${h.slice(0, max).join('')}</ul>` : '<p class="suave">No hay registros.</p>'}</section>`;
@@ -793,7 +801,7 @@ const ACC_A = {
   'pdf-mes': pdfMes,
   async 'sin-foto'(id) { await D.quitarFoto(buscarB(id)); hojaFicha(buscarB(id)); avisar('Foto quitada.'); },
   noche: (f) => hojaNoche(f),
-  menu: () => abrirHoja(`${cab('Menú')}<nav class="secc" aria-label="Secciones">${TABS.map(([id, n]) => `<button data-a="tab" data-v="${id}" ${S.tab === id ? 'aria-current="page"' : ''}>${n}</button>`).join('')}</nav>`), puesto: hojaPuesto, anotar: hojaAnotar, 'anotar-a': hojaAnotarA, externo: hojaExterno, csv,
+  menu: () => abrirHoja(`${cab('Menú')}<nav class="secc" aria-label="Secciones">${tabs().map(([id, n]) => `<button data-a="tab" data-v="${id}" ${S.tab === id ? 'aria-current="page"' : ''}>${n}</button>`).join('')}</nav>`), puesto: hojaPuesto, anotar: hojaAnotar, 'anotar-a': hojaAnotarA, externo: hojaExterno, csv,
   'ver-fiesta'(k) { S.fiesta = (S.fiesta || 0) + 1; festejar(k, S.fiesta % 2 ? S.cfg.grupoAlto : S.cfg.grupoBajo, S.fiesta); },
   async cuart(f) { const pon = !nocheDe(f).cuartelero; await D.cambiarNoche(f, 'cuartelero', pon ? 'Presente' : 'Ausente', (n) => ({ ...n, cuartelero: pon })); avisar(`${fechaCorta(f).slice(0, 5)}: ${pon ? 'con' : 'sin'} Cuartelero.`); },
   async 'unidad-t'(v) {
@@ -840,8 +848,8 @@ const FORM = {
   },
   async firma(d) { await D.guardarFirma({ nombre: d.get('nombre').trim(), cargo: d.get('cargo').trim(), ...imagenes }); avisar('Firma guardada.'); },
   async invitar(d, _, f) {
-    const c = d.get('correo').trim().toLowerCase(); if (S.cuentas.some((x) => x.correo === c)) throw new D.Aviso('Ese correo ya es Administrador.');
-    await D.invitarAdmin(c, d.get('nombre').trim()); f.reset(); avisar('Invitación creada. Avísale a esa persona.');
+    const c = d.get('correo').trim().toLowerCase(); if (S.cuentas.some((x) => x.correo === c)) throw new D.Aviso('Ese correo ya tiene acceso. Para cambiar su perfil, quítalo primero.');
+    await D.invitar(c, d.get('nombre').trim(), d.get('rol'), R.masDias(d.get('desde'), -1)); f.reset(); avisar('Invitación creada. Avísale a esa persona.');
   }
 };
 const ACC = {
@@ -862,8 +870,8 @@ const ACC = {
   'ext-mas'() { const e = { fecha: $('#ext-f').value, hasta: $('#ext-h').value }; if (!e.fecha || !e.hasta || e.hasta.slice(0, 10) <= e.fecha) throw new D.Aviso('Elige la noche y un término posterior a esa noche.'); exts[e.fecha] = e.hasta; $('#exts').innerHTML = filasExt(); avisar('Agregada. Falta guardar la configuración.'); },
   'ext-menos'(v) { delete exts[v]; $('#exts').innerHTML = filasExt(); },
   'sin-img'(v) { imagenes[v] = ''; $('#v-' + v).innerHTML = vista(v); },
-  'quitar-admin': (v) => hojaConfirmar('Quitar Administrador', `${esc(S.cuentas.find((c) => c.id === v).nombre)} perderá el acceso de inmediato.`, 'quitar-si', v, 'Quitar'),
-  async 'quitar-si'(v) { await D.quitarAdmin(S.cuentas.find((c) => c.id === v)); cerrarHoja(); avisar('Administrador quitado.'); },
+  'quitar-admin': (v) => hojaConfirmar('Quitar acceso', `${esc(S.cuentas.find((c) => c.id === v).nombre)} perderá el acceso de inmediato.`, 'quitar-si', v, 'Quitar'),
+  async 'quitar-si'(v) { await D.quitarAdmin(S.cuentas.find((c) => c.id === v)); cerrarHoja(); avisar('Acceso quitado.'); },
   async anular(v) { await D.anularInvitacion(S.invitaciones.find((i) => i.id === v)); avisar('Invitación anulada.'); }
 };
 function mostrarError(e, zona) { if (!(e instanceof D.Aviso) && !ERRORES[e?.code]) console.error(e); const p = zona && $('.error[role=alert]:last-of-type', zona); if (p) p.textContent = errTexto(e); else avisar(errTexto(e)); }

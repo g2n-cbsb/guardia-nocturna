@@ -111,6 +111,8 @@ Reemplaza a asistenciag2n.netlify.app: reservas de cama, dotación, conductores,
 | 2026-12-26 | Resumen sin el cuadro Bombero a cargo (se ve en la dotación). La sección Reservas pasa a llamarse Calendario; ahí se edita cada noche. |
 | 2026-12-26 | Resumen: unidades sin foto. Dotación: bajo el nombre van cargo, retiro y reemplazo; a la derecha, Conductor, A Cargo o calidad y las especialidades, sin huecos. |
 | 2026-12-26 | Si el Administrador vuelve a anotar a quien consiguió reemplazo, el reemplazo se deshace: quien entró a cubrirlo sale, quien ya estaba anotado se queda con su propia guardia, y se borran las solicitudes. |
+| 2026-12-26 | **Tercer perfil: Teniente Tercero. Reglas nuevas.** Entra con su correo, por invitación del Administrador, desde una fecha (1 de enero de 2027). Maneja Calendario, Cuartelero y despachos de las noches desde el 31-12-2026, incluidas las pasadas; no elimina despachos. Ve Resumen, Bomberos (solo ficha), Estadísticas, Informes y Bitácora. Sin Configuración. En la cuenta, "noche" es la primera noche que puede manejar; el acceso abre al día siguiente. |
+| 2026-12-26 | Los cambios del Administrador ya no se registran en la bitácora, a pedido del usuario. La pantalla lo dice. |
 
 ## 7. Pendientes
 - Probar la fase 2 en el proyecto real con bomberos inventados.
