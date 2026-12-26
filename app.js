@@ -146,13 +146,13 @@ function pantalla() {
 }
 function ingreso() {
   const nota = S.nota ? `<p class="error" role="alert">${esc(S.nota)}</p>` : '';
-  if (S.modo === 'bombero') return `<main class="centro">${portada('Guardia Nocturna', 'Portal de Acceso · Berta Cheul de Chain')}
+  if (S.modo === 'bombero') return `<main class="centro">${portada('Portal de Acceso', 'Guardia Nocturna')}
     <form data-f="clave">${nota}<label>Tu clave personal<input class="clave" name="clave" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required></label>
     <p class="error" role="alert"></p><button class="p">Ingresar</button></form>
     ${N.DEMO ? '<p class="suave" style="text-align:center">Prueba con <b class="mono">demo01</b>, <b class="mono">demo02</b> o <b class="mono">demo03</b></p>' : ''}
     <button class="enlace" data-a="modo" data-v="admin">Administrador/Teniente</button></main>`;
   const nuevo = S.modo === 'registro';
-  return `<main class="centro">${portada(nuevo ? 'Crear cuenta' : 'Administración', nuevo ? 'Solo para quien recibió una invitación' : 'Guardia Nocturna · Berta Cheul de Chain')}
+  return `<main class="centro">${portada(nuevo ? 'Crear cuenta' : 'Administración', nuevo ? 'Solo para quien recibió una invitación' : 'Guardia Nocturna')}
     <form data-f="${nuevo ? 'registro' : 'admin'}">${nota}<label>Correo<input name="correo" type="email" autocomplete="username" value="${N.DEMO && !nuevo ? 'admin@demo.cl' : ''}" required></label>
     <label>Contraseña<input name="pass" type="password" minlength="${nuevo ? 10 : 6}" autocomplete="${nuevo ? 'new-password' : 'current-password'}" value="${N.DEMO && !nuevo ? 'demo123' : ''}" required>${nuevo ? '<span class="ayuda">Mínimo 10 caracteres.</span>' : ''}</label>
     <p class="error" role="alert"></p><button class="p">${nuevo ? 'Crear cuenta' : 'Ingresar'}</button></form>
