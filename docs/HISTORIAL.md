@@ -113,6 +113,7 @@ Reemplaza a asistenciag2n.netlify.app: reservas de cama, dotación, conductores,
 | 2026-12-26 | Si el Administrador vuelve a anotar a quien consiguió reemplazo, el reemplazo se deshace: quien entró a cubrirlo sale, quien ya estaba anotado se queda con su propia guardia, y se borran las solicitudes. |
 | 2026-12-26 | **Tercer perfil: Teniente Tercero. Reglas nuevas.** Entra con su correo, por invitación del Administrador, desde que la acepta. Maneja Calendario, Cuartelero y despachos de cualquier fecha; no elimina despachos. Ve Resumen, Bomberos (solo ficha), Estadísticas, Informes y Bitácora. Sin Configuración. |
 | 2026-12-26 | Lo que hace el Administrador se registra en `bitacora_admin`, que solo él puede leer. El Teniente Tercero ve el resto. |
+| 2026-12-26 | `reglas.html`: página con un botón que copia `firestore.rules` completo, para pegarlo en Firebase sin que se corte. |
 
 ## 7. Pendientes
 - Probar la fase 2 en el proyecto real con bomberos inventados.

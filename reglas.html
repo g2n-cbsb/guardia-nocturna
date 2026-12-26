@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Copiar reglas · Guardia Nocturna</title>
+<style>body{margin:0;background:#E7EDF8;color:#16203A;font:1rem/1.5 system-ui,sans-serif}main{max-width:520px;margin:auto;padding:28px 18px;display:grid;gap:14px}h1{font-size:1.3rem;margin:0}button{font:600 1.05rem system-ui;min-height:54px;border:0;border-radius:12px;background:#3150D8;color:#fff;cursor:pointer}button:disabled{opacity:.5}p,ol{margin:0}ol{padding-left:20px}#r{font-weight:600;min-height:1.5em}textarea{width:100%;height:160px;box-sizing:border-box;font:.75rem monospace;border:1px solid #C5CFE3;border-radius:10px;padding:8px}</style></head>
+<body><main><h1>Reglas de la Guardia Nocturna</h1><button id="b" disabled>Copiar reglas</button><p id="r" role="status">Cargando…</p>
+<ol><li>Toca Copiar reglas.</li><li>En Firebase: Firestore, Reglas. Selecciona todo lo que hay y bórralo.</li><li>Pega y revisa que la última línea sea la <b id="n"></b>.</li><li>Toca Publicar.</li></ol><textarea id="t" readonly aria-label="Texto de las reglas"></textarea></main>
+<script type="module">
+const $ = (i) => document.getElementById(i);
+try {
+  const x = await fetch('firestore.rules', { cache: 'no-store' }); if (!x.ok) throw 0;
+  const t = (await x.text()).trimEnd(); if (!t.startsWith('rules_version') || !t.endsWith('}')) throw 0;
+  const n = t.split('\n').length; $('t').value = t; $('n').textContent = n; $('r').textContent = `Listas para copiar: ${n} líneas.`; $('b').disabled = false;
+  $('b').onclick = async () => {
+    let ok = true; try { await navigator.clipboard.writeText(t); } catch { $('t').focus(); $('t').setSelectionRange(0, t.length); ok = document.execCommand('copy'); }
+    $('r').textContent = ok ? `Copiadas completas: ${n} líneas. Ahora pégalas en Firebase.` : 'No se pudo copiar solo. Mantén presionado el cuadro de abajo, elige Seleccionar todo y luego Copiar.';
+  };
+} catch { $('r').textContent = 'No se pudieron cargar las reglas. Revisa tu conexión y recarga la página.'; }
+</script></body></html>
