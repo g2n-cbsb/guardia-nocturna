@@ -136,3 +136,4 @@ progress { width:100%; height:12px; accent-color:var(--azul) }
 @media (max-width:359px) { .cargo { gap:8px; padding:10px } .cargo .av.gr { width:36px; height:36px; font-size:.8rem } .cargo .abre { font-size:0; gap:0; padding:8px } }
 /* Dotación del Resumen: dos columnas ordenadas por líneas */
 .lista .persona.res { grid-template-columns:auto 1fr; padding:8px 12px } .lineas { display:grid; grid-template-columns:minmax(0,1fr); gap:4px } .lin { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:18px } .iz { flex:1 1 auto; min-width:0; display:flex; align-items:center; gap:6px } .iz:empty { display:none } .lin>:last-child:not(.iz) { margin-left:auto } .lin>.et,.lin>.ins { flex:none } .res .ins { max-width:150px } .iz .et,.lin>.et { white-space:nowrap } .lin .larga { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis }
+.iz .larga { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis }
