@@ -14,7 +14,7 @@ Reemplaza a asistenciag2n.netlify.app: reservas de cama, dotación, conductores,
 | Perfil | Ingreso | Qué hace hoy (fase 3) |
 | --- | --- | --- |
 | Bombero | Solo clave personal (6 o más caracteres, sin distinguir mayúsculas) | Calendario, reserva de cama, dotación, unidades, reemplazos y despachos |
-| Administrador | Correo confirmado y contraseña | Resumen del día, Reservas, Cuartelero, Despachos, Bomberos, Estadísticas, Bitácora y Configuración |
+| Administrador | Correo confirmado y contraseña | Resumen del día, Calendario, Cuartelero, Despachos, Bomberos, Estadísticas, Bitácora y Configuración |
 
 - El primer Administrador se registra una sola vez. Los demás entran por invitación.
 - Un Administrador no puede quitarse a sí mismo: siempre queda uno.
@@ -108,6 +108,7 @@ Reemplaza a asistenciag2n.netlify.app: reservas de cama, dotación, conductores,
 | 2026-12-25 | Administrador: secciones en un botón Menú junto a Salir; sin Volver a hoy (se vuelve con el calendario o con Menú, Resumen); cabecera del Resumen más compacta. |
 | 2026-12-25 | Resumen sin el detalle de camas (sigue en Reservas y en Editar noche). Mensajes animados pasa a ser una opción del Menú. |
 | 2026-12-25 | Los nombres caben siempre en una línea: la letra se achica si hace falta. |
+| 2026-12-26 | Resumen sin el cuadro Bombero a cargo (se ve en la dotación). La sección Reservas pasa a llamarse Calendario; ahí se edita cada noche. |
 
 ## 7. Pendientes
 - Probar la fase 2 en el proyecto real con bomberos inventados.

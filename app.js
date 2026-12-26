@@ -168,7 +168,7 @@ function cuentaNueva() {
 const datosFicha = (b) => `<dl class="datos"><dt>Registro</dt><dd class="mono">${b.registro}</dd><dt>Tipo</dt><dd>${b.tipo}</dd><dt>Calidad</dt><dd>${b.calidad}</dd>
   <dt>Cargo</dt><dd>${esc(b.cargo) || 'Sin cargo'}</dd><dt>Obligación mensual</dt><dd>${b.obligacion ? b.obligacion + ' guardias' : 'Sin obligación mensual'}</dd>
   <dt>Conductor</dt><dd>${b.conductor ? esc(b.unidades.join(' y ')) : 'No'}</dd><dt>Especialidades</dt><dd><span class="ins" style="max-width:none">${ins(b.especialidades) || 'Ninguna'}</span></dd></dl>`;
-const TABS = [['resumen', 'Resumen'], ['reservas', 'Reservas'], ['cuartelero', 'Cuartelero'], ['despachos', 'Despachos'], ['bomberos', 'Bomberos'], ['estadisticas', 'Estadísticas'], ['informes', 'Informes'], ['bitacora', 'Bitácora'], ['config', 'Configuración'], ['mensajes', 'Mensajes animados']];
+const TABS = [['resumen', 'Resumen'], ['reservas', 'Calendario'], ['cuartelero', 'Cuartelero'], ['despachos', 'Despachos'], ['bomberos', 'Bomberos'], ['estadisticas', 'Estadísticas'], ['informes', 'Informes'], ['bitacora', 'Bitácora'], ['config', 'Configuración'], ['mensajes', 'Mensajes animados']];
 function panel() {
   const P = { resumen: panelResumen, reservas: panelReservas, cuartelero: panelCuartelero, despachos: panelDespachos, bomberos: pantallaBomberos, estadisticas: panelEstadisticas, informes: panelInformes, mensajes: panelMensajes, bitacora: panelBitacora, config: pantallaConfig };
   const listo = ['bomberos', 'config'].includes(S.tab) || (S.bomberos && S.listo);
@@ -616,14 +616,13 @@ function filasDotacion(f, n) {
     return `<li><button class="persona" data-a="puesto" data-v="${f}|${b.id}">${avatar(b)}<span><b>${esc(R.nombreCorto(b.nombre))}</b>${et ? `<span class="fila chicos">${et}</span>` : ''}</span><span class="ins">${ins(b.especialidades)}</span></button></li>`; }).join('')}</ul>` : '<p class="suave">Nadie se ha anotado.</p>';
 }
 function panelResumen() {
-  const f = S.dia, n = nocheDe(f), a = R.ahora(), hoy = R.guardiaActual(a), c = S.cfg, { jefe, lista } = R.dotacion(n, S.bomberos), v = vencidos(), quien = (id) => lista.find((b) => b.id === id) || { nombre: nombreDe(id, n) };
+  const f = S.dia, n = nocheDe(f), a = R.ahora(), hoy = R.guardiaActual(a), c = S.cfg, { lista } = R.dotacion(n, S.bomberos), v = vencidos(), quien = (id) => lista.find((b) => b.id === id) || { nombre: nombreDe(id, n) };
   const uni = c.unidades.map((u) => { const id = n.unidades[u]; return `<div class="uni ${R.enServicio(n, u) ? 'on' : ''}"><b>${esc(u)}</b><span class="clave">${sello(n, u)}</span>${n.cuartelero ? '<p>En servicio por 38-2</p>' : id ? `<p class="cond">${avatar(quien(id), 'ch')}<span>${esc(R.nombreCorto(nombreDe(id, n)))}</span></p>` : '<p>Sin conductor</p>'}</div>`; }).join('');
   const esp = {}; lista.filter((b) => !R.tieneUnidad(n, b.id)).forEach((b) => R.insignias(b.especialidades).forEach((i) => { (esp[i.sigla] ??= { ...i, k: 0 }).k++; }));
   const orden = ['T', ...Object.keys(R.ESPECIALIDADES)], le = Object.values(esp).sort((a, b) => orden.indexOf(a.sigla) - orden.indexOf(b.sigla));
   return `<div class="alto"><div class="fila entre dia-cab"><h1 class="mes">${f !== hoy ? '' : f < a.fecha ? 'En curso, ' : 'Hoy, '}${R.fechaLarga(f).replace(', ', ' ')}</h1><label class="elige" title="Elegir otra fecha">${ICONO.calendario}<input id="dia-r" type="date" value="${f}" aria-label="Elegir fecha"></label></div>
     ${v.length ? `<button class="alerta" data-a="tab" data-v="despachos">${plural(v.length, 'llamado')} sin enviar. Revisar</button>` : ''}
     <div class="unis">${uni}</div></div>
-    <div class="cargo">${jefe ? avatar(jefe, 'gr') : `<span class="icono">${ICONO.persona}</span>`}<span><small>Bombero a cargo</small><b>${jefe ? esc(R.nombreCorto(jefe.nombre)) : 'Sin asignar'}</b></span><button class="mini" data-a="noche" data-v="${f}">Editar noche</button></div>
     <section class="bloque junto"><h2>Dotación de guardia</h2>${filasDotacion(f, n)}${le.length ? `<h3>Especialidades</h3><ul class="esp">${le.map((i) => `<li><span class="in" style="background:${i.color}">${i.sigla}</span><span>${i.nombre}</span><b>${i.k}</b></li>`).join('')}</ul>` : ''}</section>`;
 }
 const panelMensajes = () => `<h1>Mensajes animados</h1><section class="bloque"><p class="suave">Vista previa de lo que ve el bombero. Toca de nuevo para ver otra versión.</p><div class="ops"><button class="op" data-a="ver-fiesta" data-v="cumplio">Obligación cumplida</button><button class="op" data-a="ver-fiesta" data-v="guardian">Guardián Permanente</button></div></section>`;
