@@ -109,7 +109,7 @@ Reemplaza a asistenciag2n.netlify.app: reservas de cama, dotación, conductores,
 | 2026-12-25 | Resumen sin el detalle de camas (sigue en Reservas y en Editar noche). Mensajes animados pasa a ser una opción del Menú. |
 | 2026-12-25 | Los nombres caben siempre en una línea: la letra se achica si hace falta. |
 | 2026-12-26 | Resumen sin el cuadro Bombero a cargo (se ve en la dotación). La sección Reservas pasa a llamarse Calendario; ahí se edita cada noche. |
-| 2026-12-26 | Resumen: unidades sin foto. Dotación: bajo el nombre van cargo, retiro y reemplazo; a la derecha, A Cargo o calidad y las especialidades, sin huecos. |
+| 2026-12-26 | Resumen: unidades sin foto. Dotación: bajo el nombre van cargo, retiro y reemplazo; a la derecha, Conductor, A Cargo o calidad y las especialidades, sin huecos. |
 
 ## 7. Pendientes
 - Probar la fase 2 en el proyecto real con bomberos inventados.

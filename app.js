@@ -613,11 +613,11 @@ const vencidos = () => S.vencer.filter((d) => d.creadoEn && Date.now() - aFecha(
 function filasDotacion(f, n) {
   const { jefe, lista } = R.dotacion(n, S.bomberos);
   const et = (t, c = '') => `<span class="et ${c}">${t}</span>`, nom = (id) => esc(abreviar(R.nombreCorto(nombreDe(id, n))));
-  // Izquierda: nombre, cargo, retiro, reemplazo. Derecha: A Cargo o calidad, especialidades. Lo que falta no deja hueco.
+  // Izquierda: nombre, cargo, retiro, reemplazo. Derecha: Conductor, A Cargo o calidad, especialidades. Lo que falta no deja hueco.
   const fila = (b) => {
     const letras = ins(b.especialidades);
-    const izq = [`<b>${esc(R.nombreCorto(b.nombre))}</b>`, (b.cargo ? `<span class="suave">${esc(b.cargo)}</span>` : '') + (R.tieneUnidad(n, b.id) ? et('Conductor', 'v') : ''), b.r.ext ? et(`${esc(b.compania)}, ${esc(b.cuerpo)}`, 'larga') : '', b.r.tipo === 'Parcial' ? et(`Se retira a las ${b.r.hora}`) : '', b.r.de ? et(`Reemplaza a ${nom(b.r.de)}`, 'larga') : '', b.r.por ? et(`Le cuenta a ${nom(b.r.por)}`, 'larga') : ''].filter(Boolean);
-    const der = [b === jefe ? et('A Cargo', 'a') : b.calidad && b.calidad !== 'Operativo' ? et(esc(b.calidad)) : '', letras ? `<span class="ins">${letras}</span>` : ''].filter(Boolean);
+    const izq = [`<b>${esc(R.nombreCorto(b.nombre))}</b>`, b.cargo ? `<span class="suave">${esc(b.cargo)}</span>` : '', b.r.ext ? et(`${esc(b.compania)}, ${esc(b.cuerpo)}`, 'larga') : '', b.r.tipo === 'Parcial' ? et(`Se retira a las ${b.r.hora}`) : '', b.r.de ? et(`Reemplaza a ${nom(b.r.de)}`, 'larga') : '', b.r.por ? et(`Le cuenta a ${nom(b.r.por)}`, 'larga') : ''].filter(Boolean);
+    const der = [R.tieneUnidad(n, b.id) ? et('Conductor', 'v') : '', b === jefe ? et('A Cargo', 'a') : b.calidad && b.calidad !== 'Operativo' ? et(esc(b.calidad)) : '', letras ? `<span class="ins">${letras}</span>` : ''].filter(Boolean);
     const lineas = Array.from({ length: Math.max(izq.length, der.length) }, (_, i) => `<span class="lin"><span class="iz">${izq[i] || ''}</span>${der[i] || ''}</span>`).join('');
     return `<li><button class="persona res" data-a="puesto" data-v="${f}|${b.id}">${avatar(b)}<span class="lineas">${lineas}</span></button></li>`;
   };
