@@ -59,6 +59,13 @@ service cloud.firestore {
 
     // ---- Configuración ----
     // Marca del primer Administrador: se crea una sola vez.
+    // Huellas de los correos con acceso o invitación. Se consultan de a una, sin sesión, para avisar "Correo desconocido".
+    match /correos/{id} {
+      allow get: if true;
+      allow list, delete: if admin();
+      allow create: if admin() && request.resource.data.keys().hasOnly(['en']) && request.resource.data.en == request.time
+        && (id == 'listo' || id.matches('^[0-9a-f]{64}$'));
+    }
     match /config/inicial {
       allow get: if sesion();
       allow create: if correoConfirmado()

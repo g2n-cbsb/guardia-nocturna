@@ -27,6 +27,20 @@ export const invitar = (correo, nombre, rol) => N.grabar([
 export const anularInvitacion = (i) => N.grabar([del('invitaciones/' + i.id), anotar('admin_invitacion_anulada', i.nombre)]);
 export const quitarAdmin = (c) => N.grabar([del('cuentas/' + c.id), anotar('admin_quitado', c.nombre)]);
 
+// ---- Correos conocidos ----
+// Firebase no dice si un correo existe, así que la app guarda la huella de los que tienen acceso o invitación.
+const huella = async (c) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('g2n-correo|' + c.trim().toLowerCase())))].map((b) => b.toString(16).padStart(2, '0')).join('');
+// Ante la duda (sin lista, sin reglas o sin conexión) se considera conocido: este aviso nunca impide entrar.
+export async function correoConocido(c) {
+  try { return !(await N.leer('correos/listo')) || !!(await N.leer('correos/' + await huella(c))); } catch { return true; }
+}
+let turno = Promise.resolve();
+export const ponerAlDiaCorreos = (correos) => (turno = turno.then(async () => {
+  const hay = (await N.leerDonde('correos', [])).map((x) => x.id), debe = ['listo', ...await Promise.all(correos.map(huella))];
+  const ops = [...new Set(debe)].filter((x) => !hay.includes(x)).map((x) => set('correos/' + x, { en: N.HORA })).concat(hay.filter((x) => !debe.includes(x)).map((x) => del('correos/' + x)));
+  if (ops.length) await N.grabar(ops);
+}).catch(() => {}));
+
 // ---- Nómina ----
 // "foto" es la versión de la imagen guardada en fotos/{id}; solo existe si tiene una.
 const ficha = (f, habilitado, foto = f.foto) => ({

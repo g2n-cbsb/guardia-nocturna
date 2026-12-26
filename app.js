@@ -74,8 +74,9 @@ function entrarAdmin() {
   subs.bomberos = N.escuchar('bomberos', (l) => { S.bomberos = l; pintarLista(); refrescar(); }, falla);
   const hoy = R.ahora().fecha; S.dia = R.guardiaActual(R.ahora()); S.mes = hoy.slice(0, 7); seguirNoches('actual', R.masDias(S.mes + '-01', -1), S.mes + '-31');
   subs.vencer = N.escucharDonde('despachos', [['estado', '==', 'Borrador']], (l) => { S.vencer = l; refrescar(); }, falla);
-  if (maestro()) subs.cuentas = N.escuchar('cuentas', (l) => { S.cuentas = l; pintarLista(); pintarAdmins(); }, falla);
-  if (maestro()) subs.invitaciones = N.escuchar('invitaciones', (l) => { S.invitaciones = l; pintarAdmins(); }, falla);
+  const correos = {}, alDia = () => { if (correos.cuentas && correos.inv) D.ponerAlDiaCorreos([...correos.cuentas, ...correos.inv]); };
+  if (maestro()) subs.cuentas = N.escuchar('cuentas', (l) => { S.cuentas = l; pintarLista(); pintarAdmins(); correos.cuentas = l.map((c) => c.correo).filter(Boolean); alDia(); }, falla);
+  if (maestro()) subs.invitaciones = N.escuchar('invitaciones', (l) => { S.invitaciones = l; pintarAdmins(); correos.inv = l.map((i) => i.id); alDia(); }, falla);
   subs.firma = N.escuchar('config/firma', (f) => { S.firma = f; }, falla);
 }
 function entrarBombero(id) {
@@ -158,6 +159,7 @@ function ingreso() {
     ${nuevo ? '<button class="enlace" data-a="modo" data-v="admin">Ya tengo cuenta</button>' : `<div class="fila" style="justify-content:center"><button class="enlace" data-a="recuperar">Olvidé mi contraseña</button><button class="enlace" data-a="modo" data-v="registro">Crear cuenta</button></div>`}
     <button class="enlace" data-a="modo" data-v="bombero">Volver al ingreso de bomberos</button></main>`;
 }
+const exigirCorreo = async (c) => { if (!(await D.correoConocido(c))) throw new D.Aviso('Correo desconocido.'); };
 function cuentaNueva() {
   const fin = '<button data-a="salir">Salir</button></main>';
   if (!S.user.verificado) return `<main class="centro">${portada('Confirma tu correo', `Te enviamos un enlace a ${esc(S.user.email)}. Ábrelo y vuelve aquí.`)}
@@ -166,7 +168,7 @@ function cuentaNueva() {
   if (!S.inicial) return `<main class="centro">${portada('Primer Administrador', 'Esta cuenta administrará la app. Se hace una sola vez.')}
     <form data-f="primero"><label>Tu nombre<input name="nombre" minlength="3" maxlength="100" autocomplete="name" required></label><p class="error" role="alert"></p><button class="p">Quedar como Administrador</button></form>${fin}`;
   if (S.invitacion) return `<main class="centro">${portada('Invitación', `${esc(S.invitacion.nombre)}, te invitaron con el perfil ${PERFIL[S.invitacion.rol || 'admin']}.`)}<button class="p" data-a="aceptar">Aceptar</button>${fin}`;
-  return `<main class="centro">${portada('Sin acceso', 'Este correo no está autorizado. Pide a un Administrador que te invite.')}${fin}`;
+  return `<main class="centro">${portada('Correo desconocido', 'Este correo no tiene acceso. Pide al Administrador que te invite.')}${fin}`;
 }
 const datosFicha = (b) => `<dl class="datos"><dt>Registro</dt><dd class="mono">${b.registro}</dd><dt>Tipo</dt><dd>${b.tipo}</dd><dt>Calidad</dt><dd>${b.calidad}</dd>
   <dt>Cargo</dt><dd>${esc(b.cargo) || 'Sin cargo'}</dd><dt>Obligación mensual</dt><dd>${b.obligacion ? b.obligacion + ' guardias' : 'Sin obligación mensual'}</dd>
@@ -515,10 +517,10 @@ function hojaDia(f, repintar = false) {
   else arriba = mal ? ficha('f', ICONO.calendario, mal) : `<button class="p" data-a="reservar" data-v="${f}">Reservar cama</button>`;
   if (real.slice(0, 7) !== f.slice(0, 7) && (mio || !mal)) arriba += `<p class="suave">Esta guardia cuenta para ${new Date(real + 'T12:00:00Z').toLocaleDateString('es-CL', { month: 'long', timeZone: 'UTC' })}.</p>`;
   const puedo = mio && yo.conductor && f >= g && !n.cuartelero ? yo.unidades.filter((u) => c.unidades.includes(u) && !n.unidades[u]) : [];
-  // Al lado del nombre, A Cargo o la calidad; debajo, las especialidades y lo particular de esa noche.
+  // Al lado del nombre, solo A Cargo, Conductor, Inicial o Postulante (los Operativos sin nada); debajo, las especialidades y lo particular de esa noche.
   const fila = (b) => {
-    const mas = `${b.cargo ? `<span class="suave">${esc(b.cargo)}</span>` : ''}${R.tieneUnidad(n, b.id) ? '<span class="et v">Conductor</span>' : ''}${b.r.ext ? `<span class="et">Externo · ${esc(b.compania)}, ${esc(b.cuerpo)}</span>` : ''}${b.r.tipo === 'Parcial' ? `<span class="et">Se retira a las ${b.r.hora}</span>` : ''}${b.r.de ? `<span class="et">Reemplaza a ${nom(b.r.de)}</span>` : ''}`, letras = ins(b.especialidades);
-    return `<li class="persona dot">${avatar(b)}<div><div class="fila nom"><b>${esc(R.nombreCorto(b.nombre))}</b>${b === jefe ? '<span class="et a">A Cargo</span>' : b.calidad ? `<span class="et">${esc(b.calidad)}</span>` : ''}</div>${letras || mas ? `<div class="fila chicos">${letras ? `<span class="ins">${letras}</span>` : ''}${mas}</div>` : ''}</div></li>`;
+    const mas = `${b.cargo ? `<span class="suave">${esc(b.cargo)}</span>` : ''}${b.r.ext ? `<span class="et">Externo · ${esc(b.compania)}, ${esc(b.cuerpo)}</span>` : ''}${b.r.tipo === 'Parcial' ? `<span class="et">Se retira a las ${b.r.hora}</span>` : ''}${b.r.de ? `<span class="et">Reemplaza a ${nom(b.r.de)}</span>` : ''}`, letras = ins(b.especialidades);
+    return `<li class="persona dot">${avatar(b)}<div><div class="fila nom"><b>${esc(R.nombreCorto(b.nombre))}</b>${b === jefe ? '<span class="et a">A Cargo</span>' : ''}${R.tieneUnidad(n, b.id) ? '<span class="et v">Conductor</span>' : ''}${b.calidad && b.calidad !== 'Operativo' ? `<span class="et a">${esc(b.calidad)}</span>` : ''}</div>${letras || mas ? `<div class="fila chicos">${letras ? `<span class="ins">${letras}</span>` : ''}${mas}</div>` : ''}</div></li>`;
   };
   const des = S.enviados[f] || [], alto = $hoja.scrollTop;
   const dia = R.fechaLarga(f).replace(', ', ' ');
@@ -809,8 +811,8 @@ const partir = (t) => [...new Set(t.split(/[,;\n]+/).map((x) => x.trim()).filter
 const FORM = {
   ...FORM_G, ...FORM_A,
   async clave(d) { const c = R.normalClave(d.get('clave')); S.nota = ''; recienEntro = true; try { await N.entrarConClave(c); } catch (e) { recienEntro = false; if (/credential|password|user-not-found/.test(e.code)) throw new D.Aviso('Clave incorrecta.'); throw e; } },
-  async admin(d) { S.nota = ''; recienEntro = true; try { await N.entrar(d.get('correo').trim(), d.get('pass')); } catch (e) { recienEntro = false; throw e; } },
-  registro: (d) => N.registrar(d.get('correo').trim().toLowerCase(), d.get('pass')),
+  async admin(d) { S.nota = ''; recienEntro = true; try { await N.entrar(d.get('correo').trim(), d.get('pass')); } catch (e) { recienEntro = false; if (/credential|password|user-not-found/.test(e.code)) await exigirCorreo(d.get('correo')); throw e; } },
+  registro: async (d) => (await exigirCorreo(d.get('correo')), N.registrar(d.get('correo').trim().toLowerCase(), d.get('pass'))),
   primero: (d) => D.crearPrimerAdmin(S.user, d.get('nombre').trim()),
   async bombero(d, id) {
     const unidades = d.getAll('unidades');
@@ -841,7 +843,7 @@ const FORM = {
 const ACC = {
   ...ACC_G, ...ACC_A,
   salir: () => salir(), cerrar: cerrarHoja, modo: (v) => { S.modo = v; S.nota = ''; pintar(); }, tab: (v) => { cerrarHoja(); S.tab = v; if (v === 'resumen') S.dia = R.guardiaActual(R.ahora()); seguirTab(); pintar(); scrollTo(0, 0); },
-  async recuperar() { const c = $('[name=correo]').value.trim(); if (!c) throw new D.Aviso('Escribe tu correo primero.'); await N.recuperar(c); avisar('Si el correo tiene cuenta, recibirás un enlace.'); },
+  async recuperar() { const c = $('[name=correo]').value.trim(); if (!c) throw new D.Aviso('Escribe tu correo primero.'); await exigirCorreo(c); await N.recuperar(c); avisar('Si el correo tiene cuenta, recibirás un enlace.'); },
   async verificado() { const u = await N.revisarVerificacion(); if (!u.verificado) throw new D.Aviso('Aún no aparece confirmado. Abre el enlace del correo.'); alUsuario(u); },
   async reenviar() { await N.reenviarVerificacion(); avisar('Correo enviado. Revisa también Spam.'); },
   aceptar: () => D.aceptarInvitacion(S.user, S.invitacion),

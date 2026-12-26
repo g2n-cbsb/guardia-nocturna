@@ -115,6 +115,7 @@ Reemplaza a asistenciag2n.netlify.app: reservas de cama, dotación, conductores,
 | 2026-12-26 | Lo que hace el Administrador se registra en `bitacora_admin`, que solo él puede leer. El Teniente Tercero ve el resto. |
 | 2026-12-26 | `reglas.html`: página con un botón que copia `firestore.rules` completo, para pegarlo en Firebase sin que se corte. |
 | 2026-12-26 | **Reglas nuevas.** Teniente Tercero: agrega y ve despachos, pero solo el Administrador los edita, envía o elimina; ya no ve la Bitácora. Arriba dice solo el perfil. Estadísticas queda solo con Avance de guardias del mes (sin CSV, cuadros, camas por noche ni lista de Iniciales). |
+| 2026-12-26 | **Reglas nuevas.** "Correo desconocido" al ingresar, crear cuenta o recuperar con un correo sin acceso ni invitación. Usa `correos/{huella}`, que la app del Administrador mantiene al día. Ver guardia: sin etiqueta para Operativo; Inicial y Postulante con el mismo estilo que A Cargo. |
 
 ## 7. Pendientes
 - Probar la fase 2 en el proyecto real con bomberos inventados.
