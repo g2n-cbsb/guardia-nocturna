@@ -137,3 +137,4 @@ progress { width:100%; height:12px; accent-color:var(--azul) }
 .iz .larga { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis }
 @media (max-width:359px) { .lista .persona.res { padding:8px; gap:8px } .res .av { width:30px; height:30px; font-size:.7rem } .lin { gap:5px } .res .et { padding:1px 5px } }
 .cump>.av { display:grid; place-items:center; place-content:center; padding:0 }
+.barra img { background:none; border-radius:0; padding:0; width:48px; height:48px; object-fit:contain }

@@ -110,8 +110,8 @@ setInterval(revisarInactividad, 5000); document.addEventListener('visibilitychan
 
 // ---------- Pantallas ----------
 const cinta = () => (N.DEMO ? '<div class="demo">DEMOSTRACIÓN · nombres inventados, nada se guarda</div>' : '');
-const portada = (t, s) => `<div class="portada"><img src="assets/escudo.png" alt="Escudo de la Segunda Compañía de Bomberos de San Bernardo"><h1>${t}</h1><p class="suave">${s}</p></div>`;
-const barra = (nombre, sub, extra = '') => `<header><div class="barra"><img src="assets/escudo.png" alt=""><div><b>${esc(nombre)}</b><span class="suave">${esc(sub)}</span></div>${extra}<button class="mini" data-a="salir">Salir</button></div>`;
+const portada = (t, s) => `<div class="portada"><img src="assets/escudo-guardia.png" alt="Escudo de la Guardia Nocturna Berta Cheul de Chain"><h1>${t}</h1><p class="suave">${s}</p></div>`;
+const barra = (nombre, sub, extra = '') => `<header><div class="barra"><img src="assets/escudo-guardia.png" alt=""><div><b>${esc(nombre)}</b><span class="suave">${esc(sub)}</span></div>${extra}<button class="mini" data-a="salir">Salir</button></div>`;
 
 function pintar() {
   $app.innerHTML = cinta() + pantalla();
@@ -731,8 +731,9 @@ async function cargarPdf() {
   if (!window.jspdf.jsPDF.API.autoTable) await cargarScript('https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js', 'el generador de PDF');
   return window.jspdf;
 }
+// El informe lleva el escudo de la Compañía; la app, el de la Guardia Nocturna.
 async function escudoPdf() {
-  const i = new Image(); i.src = $('.barra img').src; await i.decode(); const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 420; x.fillStyle = '#fff'; x.fillRect(0, 0, 420, 420); x.drawImage(i, 0, 0, 420, 420); return c.toDataURL('image/jpeg', 0.92);
+  const i = new Image(); i.src = 'assets/escudo-compania.png'; await i.decode(); const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 420; x.fillStyle = '#fff'; x.fillRect(0, 0, 420, 420); x.drawImage(i, 0, 0, 420, 420); return c.toDataURL('image/jpeg', 0.92);
 }
 async function datosInforme(r) {
   const n = I.nochesDe(r), cond = [['fecha', '>=', n.desde], ['fecha', '<=', n.hasta]], condD = [cond[0], ['fecha', '<=', r.hasta]], [l, despachos] = await Promise.all([N.leerDonde('noches', cond), N.leerDonde('despachos', condD)]);
