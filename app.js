@@ -117,13 +117,13 @@ function pintar() {
   ajustarNombres();
 }
 // Los nombres van siempre en una línea. Si no caben se achica la letra; si aún no, se abrevian los segundos nombres.
+const abreviar = (t) => { const p = t.split(' '); return p.length < 4 ? t : [p[0], ...p.slice(1, -2).map((x) => x[0] + '.'), ...p.slice(-2)].join(' '); };
 function ajustarNombres() {
-  const l = [...document.querySelectorAll('.cargo b, .cond span:last-child, .dota .persona b, .lista .persona b, .barra b')];
-  const corto = (t) => { const p = t.split(' '); return p.length < 4 ? t : [p[0], ...p.slice(1, -2).map((x) => x[0] + '.'), ...p.slice(-2)].join(' '); };
-  const achicar = (e, min) => { const cabe = e.clientWidth, mide = e.scrollWidth, t = parseFloat(getComputedStyle(e).fontSize); if (cabe && mide > cabe) e.style.fontSize = Math.max(min, Math.floor(t * (cabe - 1) / mide * 10) / 10) + 'px'; };
+  const l = [...document.querySelectorAll('.cargo b, .cond span:last-child, .dota .persona b, .lista .persona b, .barra b, .larga')];
+  const achicar = (e, min) => { const c = getComputedStyle(e), borde = parseFloat(c.paddingLeft) + parseFloat(c.paddingRight), cabe = e.clientWidth - borde, mide = e.scrollWidth - borde, t = parseFloat(c.fontSize); if (cabe && mide > cabe) e.style.fontSize = Math.max(min, Math.floor(t * (cabe - 1) / mide * 10) / 10) + 'px'; };
   for (const e of l) {
     e.dataset.n ??= e.textContent; if (e.textContent !== e.dataset.n) e.textContent = e.dataset.n; e.style.fontSize = '';
-    if (e.clientWidth && e.scrollWidth > e.clientWidth) { achicar(e, 12.5); if (e.scrollWidth > e.clientWidth) { e.style.fontSize = ''; e.textContent = corto(e.dataset.n); achicar(e, 10); } }
+    if (e.clientWidth && e.scrollWidth > e.clientWidth) { achicar(e, 12.5); if (e.scrollWidth > e.clientWidth) { e.style.fontSize = ''; if (!e.matches('.larga')) e.textContent = abreviar(e.dataset.n); achicar(e, e.matches('.larga') ? 9 : 10); } }
   }
 }
 document.fonts?.addEventListener('loadingdone', ajustarNombres); addEventListener('resize', ajustarNombres);
@@ -612,12 +612,20 @@ function irDia(f) {
 const vencidos = () => S.vencer.filter((d) => d.creadoEn && Date.now() - aFecha(d.creadoEn) > S.cfg.plazoBorradorH * 36e5).sort((a, b) => a.fecha.localeCompare(b.fecha));
 function filasDotacion(f, n) {
   const { jefe, lista } = R.dotacion(n, S.bomberos);
-  return lista.length ? `<ul class="lista">${lista.map((b) => { const et = `${b === jefe ? '<span class="et a">A Cargo</span>' : ''}${b.cargo ? `<span class="suave">${esc(b.cargo)}</span>` : ''}${b.calidad && b.calidad !== 'Operativo' ? `<span class="et">${esc(b.calidad)}</span>` : ''}${R.tieneUnidad(n, b.id) ? '<span class="et v">Conductor</span>' : ''}${b.r.ext ? `<span class="et">${esc(b.compania)}, ${esc(b.cuerpo)}</span>` : ''}${b.r.tipo === 'Parcial' ? `<span class="et">Se retira a las ${b.r.hora}</span>` : ''}${b.r.de ? `<span class="et">Reemplaza a ${esc(R.nombreCorto(nombreDe(b.r.de, n)))}</span>` : ''}${b.r.por ? `<span class="et">Le cuenta a ${esc(R.nombreCorto(nombreDe(b.r.por, n)))}</span>` : ''}`;
-    return `<li><button class="persona" data-a="puesto" data-v="${f}|${b.id}">${avatar(b)}<span><b>${esc(R.nombreCorto(b.nombre))}</b>${et ? `<span class="fila chicos">${et}</span>` : ''}</span><span class="ins">${ins(b.especialidades)}</span></button></li>`; }).join('')}</ul>` : '<p class="suave">Nadie se ha anotado.</p>';
+  const et = (t, c = '') => `<span class="et ${c}">${t}</span>`, nom = (id) => esc(abreviar(R.nombreCorto(nombreDe(id, n))));
+  // Izquierda: nombre, cargo. Derecha, en este orden: A Cargo o calidad, especialidades, retiro, reemplazo. Lo que falta no deja hueco.
+  const fila = (b) => {
+    const letras = ins(b.especialidades);
+    const izq = [`<b>${esc(R.nombreCorto(b.nombre))}</b>`, (b.cargo ? `<span class="suave">${esc(b.cargo)}</span>` : '') + (R.tieneUnidad(n, b.id) ? et('Conductor', 'v') : ''), b.r.ext ? et(`${esc(b.compania)}, ${esc(b.cuerpo)}`, 'larga') : ''].filter(Boolean);
+    const der = [b === jefe ? et('A Cargo', 'a') : b.calidad && b.calidad !== 'Operativo' ? et(esc(b.calidad)) : '', letras ? `<span class="ins">${letras}</span>` : '', b.r.tipo === 'Parcial' ? et(`Se retira a las ${b.r.hora}`) : '', b.r.de ? et(`Reemplaza a ${nom(b.r.de)}`, 'larga') : '', b.r.por ? et(`Le cuenta a ${nom(b.r.por)}`, 'larga') : ''].filter(Boolean);
+    const lineas = Array.from({ length: Math.max(izq.length, der.length) }, (_, i) => `<span class="lin"><span class="iz">${izq[i] || ''}</span>${der[i] || ''}</span>`).join('');
+    return `<li><button class="persona res" data-a="puesto" data-v="${f}|${b.id}">${avatar(b)}<span class="lineas">${lineas}</span></button></li>`;
+  };
+  return lista.length ? `<ul class="lista">${lista.map(fila).join('')}</ul>` : '<p class="suave">Nadie se ha anotado.</p>';
 }
 function panelResumen() {
-  const f = S.dia, n = nocheDe(f), a = R.ahora(), hoy = R.guardiaActual(a), c = S.cfg, { lista } = R.dotacion(n, S.bomberos), v = vencidos(), quien = (id) => lista.find((b) => b.id === id) || { nombre: nombreDe(id, n) };
-  const uni = c.unidades.map((u) => { const id = n.unidades[u]; return `<div class="uni ${R.enServicio(n, u) ? 'on' : ''}"><b>${esc(u)}</b><span class="clave">${sello(n, u)}</span>${n.cuartelero ? '<p>En servicio por 38-2</p>' : id ? `<p class="cond">${avatar(quien(id), 'ch')}<span>${esc(R.nombreCorto(nombreDe(id, n)))}</span></p>` : '<p>Sin conductor</p>'}</div>`; }).join('');
+  const f = S.dia, n = nocheDe(f), a = R.ahora(), hoy = R.guardiaActual(a), c = S.cfg, { lista } = R.dotacion(n, S.bomberos), v = vencidos();
+  const uni = c.unidades.map((u) => { const id = n.unidades[u]; return `<div class="uni ${R.enServicio(n, u) ? 'on' : ''}"><b>${esc(u)}</b><span class="clave">${sello(n, u)}</span>${n.cuartelero ? '<p>En servicio por 38-2</p>' : id ? `<p class="cond"><span>${esc(R.nombreCorto(nombreDe(id, n)))}</span></p>` : '<p>Sin conductor</p>'}</div>`; }).join('');
   const esp = {}; lista.filter((b) => !R.tieneUnidad(n, b.id)).forEach((b) => R.insignias(b.especialidades).forEach((i) => { (esp[i.sigla] ??= { ...i, k: 0 }).k++; }));
   const orden = ['T', ...Object.keys(R.ESPECIALIDADES)], le = Object.values(esp).sort((a, b) => orden.indexOf(a.sigla) - orden.indexOf(b.sigla));
   return `<div class="alto"><div class="fila entre dia-cab"><h1 class="mes">${f !== hoy ? '' : f < a.fecha ? 'En curso, ' : 'Hoy, '}${R.fechaLarga(f).replace(', ', ' ')}</h1><label class="elige" title="Elegir otra fecha">${ICONO.calendario}<input id="dia-r" type="date" value="${f}" aria-label="Elegir fecha"></label></div>
