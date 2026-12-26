@@ -39,11 +39,10 @@ new MutationObserver(() => document.querySelectorAll('[data-foto]:not([data-foto
 // Tres perfiles: bombero, admin (maestro) y teniente (Teniente Tercero). Los dos últimos comparten el panel.
 const esAdmin = () => ['admin', 'teniente'].includes(S.cuenta?.rol), maestro = () => S.cuenta?.rol === 'admin';
 const PERFIL = { admin: 'Administrador', teniente: 'Teniente Tercero', bombero: 'Bombero' };
-const porPartir = () => S.cuenta?.rol === 'teniente' && R.ahora().fecha <= S.cuenta.noche; // su acceso aún no comienza
 
 // ---------- Sesión ----------
 function cortar() { Object.values(subs).forEach((f) => f()); subs = {}; }
-function limpiar() { cortar(); Object.assign(S, { cuenta: undefined, ficha: undefined, bomberos: null, cuentas: [], invitaciones: [], firma: null, cfg: R.CONFIG_INICIAL, inicial: undefined, invitacion: undefined, noches: {}, mes: '', listo: false, dia: '', tab: 'resumen', despMes: null, vencer: [], bita: null, acce: null, recibidas: [], enviadas: [], borradores: {}, enviados: {} }); }
+function limpiar() { cortar(); Object.assign(S, { cuenta: undefined, ficha: undefined, bomberos: null, cuentas: [], invitaciones: [], firma: null, cfg: R.CONFIG_INICIAL, inicial: undefined, invitacion: undefined, noches: {}, mes: '', listo: false, dia: '', tab: 'resumen', despMes: null, vencer: [], bita: null, bitaM: null, acce: null, recibidas: [], enviadas: [], borradores: {}, enviados: {} }); }
 async function salir(nota = '') { S.nota = nota; cerrarHoja(); await N.salir(); }
 
 function alUsuario(u) {
@@ -57,7 +56,7 @@ function alUsuario(u) {
       if (!u.email.includes('@') || u.email.endsWith('@bombero.example.com')) return salir('Esa clave ya no está vigente. Pide la nueva al Administrador.');
       return sinCuenta(u);
     }
-    if (esAdmin()) { if (!subs.bomberos && !porPartir()) entrarAdmin(); } else if (!subs.ficha) entrarBombero(c.bomberoId);
+    if (esAdmin()) { if (!subs.bomberos) entrarAdmin(); } else if (!subs.ficha) entrarBombero(c.bomberoId);
     pintar();
   }, falla);
   pintar();
@@ -70,7 +69,7 @@ function tomarConfig() { subs.cfg = N.escuchar('config/general', (c) => { S.cfg 
 function anotarIngreso(rol) { if (recienEntro) { recienEntro = false; D.registrarAcceso(rol).catch(() => {}); } }
 
 function entrarAdmin() {
-  D.fijarAutor({ uid: S.user.uid, nombre: S.cuenta.nombre, bomberoId: null, rol: S.cuenta.rol, noche: S.cuenta.noche });
+  D.fijarAutor({ uid: S.user.uid, nombre: S.cuenta.nombre, bomberoId: null, rol: S.cuenta.rol });
   anotarIngreso(S.cuenta.rol); tomarConfig();
   subs.bomberos = N.escuchar('bomberos', (l) => { S.bomberos = l; pintarLista(); refrescar(); }, falla);
   const hoy = R.ahora().fecha; S.dia = R.guardiaActual(R.ahora()); S.mes = hoy.slice(0, 7); seguirNoches('actual', R.masDias(S.mes + '-01', -1), S.mes + '-31');
@@ -139,7 +138,6 @@ function pantalla() {
   if (!S.user) return ingreso();
   if (S.cuenta === undefined) return '<main class="centro"><p class="suave">Cargando…</p></main>';
   if (!S.cuenta) return cuentaNueva();
-  if (porPartir()) return `<main class="centro">${portada('Teniente Tercero', `Tu cuenta está lista, ${esc(S.cuenta.nombre)}. Podrás entrar desde el ${R.fechaLarga(R.diaReal(S.cuenta.noche)).replace(', ', ' ')}.`)}<button data-a="salir">Salir</button></main>`;
   if (esAdmin()) return panel();
   if (S.ficha === undefined) return '<main class="centro"><p class="suave">Cargando…</p></main>';
   if (!S.ficha?.habilitado) return `<main class="centro">${portada('Sin acceso', 'Tu cuenta está dada de baja. Contacta al administrador.')}<button data-a="salir">Salir</button></main>`;
@@ -320,7 +318,7 @@ async function crearClaves() {
 // ---------- Configuración ----------
 let imagenes = {}, exts = {};
 function pantallaConfig() {
-  const c = S.cfg, f = S.firma || {}, hoy = R.ahora().fecha; imagenes = { firma: f.firma || '', timbre: f.timbre || '' }; exts = { ...c.extensiones };
+  const c = S.cfg, f = S.firma || {}; imagenes = { firma: f.firma || '', timbre: f.timbre || '' }; exts = { ...c.extensiones };
   const num = (n, t, a = '') => `<label>${t}<input name="${n}" type="number" inputmode="numeric" min="0" value="${c[n]}" required>${a && `<span class="ayuda">${a}</span>`}</label>`;
   const hora = (n, t, a = '') => `<label>${t}<input name="${n}" type="time" value="${c[n]}" required>${a && `<span class="ayuda">${a}</span>`}</label>`;
   return `<h1>Configuración</h1><form data-f="config"><section class="bloque"><h2>Camas y obligación</h2><div class="dos">${num('camasHombres', 'Camas hombres')}${num('camasMujeres', 'Camas mujeres')}${num('maxIniciales', 'Máx. Iniciales y Postulantes por noche')}
@@ -336,16 +334,16 @@ function pantallaConfig() {
     <div class="dos">${['firma', 'timbre'].map((k) => `<div class="campo"><label>${k === 'firma' ? 'Imagen de la firma' : 'Imagen del timbre'}<input type="file" accept="image/*" data-img="${k}"></label><div id="v-${k}">${vista(k)}</div></div>`).join('')}</div>
     <p class="suave">Estas imágenes solo salen en el informe. Los bomberos no las ven.</p><p class="error" role="alert"></p><button class="p">Guardar firma</button></form>
     <section class="bloque"><h2>Accesos</h2><div id="admins"></div><form data-f="invitar"><div class="dos"><label>Nombre<input name="nombre" minlength="3" maxlength="100" required></label><label>Correo<input name="correo" type="email" required></label>
-    <label>Perfil<select name="rol"><option value="teniente">Teniente Tercero</option><option value="admin">Administrador</option></select></label><label class="solo-t">Puede entrar desde<input name="desde" type="date" value="${hoy > '2027-01-01' ? hoy : '2027-01-01'}" required></label></div>
-    <p class="suave solo-t">Maneja el Calendario, el Cuartelero y los despachos desde esa fecha. No cambia la nómina ni la configuración.</p><p class="suave">Esa persona toca "Soy Administrador o Teniente Tercero", crea su cuenta con ese mismo correo y acepta la invitación.</p><p class="error" role="alert"></p><button>Invitar</button></form></section>`;
+    <label>Perfil<select name="rol"><option value="teniente">Teniente Tercero</option><option value="admin">Administrador</option></select></label></div>
+    <p class="suave">El Teniente Tercero maneja el Calendario, el Cuartelero y los despachos. No cambia la nómina ni la configuración.</p><p class="suave">Esa persona toca "Soy Administrador o Teniente Tercero", crea su cuenta con ese mismo correo y acepta la invitación.</p><p class="error" role="alert"></p><button>Invitar</button></form></section>`;
 }
 const fechaCorta = (f) => f.split('-').reverse().join('-');
 const filasExt = () => Object.entries(exts).sort().map(([f, h]) => `<div class="fila entre"><span>Noche ${fechaCorta(f)}, hasta ${fechaCorta(h.slice(0, 10))} ${h.slice(11)}</span><button type="button" class="mini" data-a="ext-menos" data-v="${f}">Quitar</button></div>`).join('');
 const vista = (k) => (imagenes[k] ? `<div class="fila"><img class="img" src="${esc(imagenes[k])}" alt="${k}"><button type="button" class="mini" data-a="sin-img" data-v="${k}">Quitar</button></div>` : '<span class="ayuda">Sin imagen</span>');
 function pintarAdmins() {
   const el = $('#admins'); if (!el) return;
-  el.innerHTML = '<ul class="lista">' + S.cuentas.filter((c) => PERFIL[c.rol] && c.rol !== 'bombero').map((c) => `<li class="fila entre" style="padding:10px 14px"><span><b>${esc(c.nombre)}</b><br><span class="suave">${PERFIL[c.rol]}${c.noche ? ' desde el ' + fechaCorta(R.diaReal(c.noche)) : ''}<br>${esc(c.correo)}</span></span>${c.id === S.user.uid ? '<span class="et">Tú</span>' : `<button class="mini peligro" data-a="quitar-admin" data-v="${c.id}">Quitar</button>`}</li>`).join('')
-    + S.invitaciones.map((i) => `<li class="fila entre" style="padding:10px 14px"><span><b>${esc(i.nombre)}</b><br><span class="suave">${PERFIL[i.rol || 'admin']}${i.noche ? ' desde el ' + fechaCorta(R.diaReal(i.noche)) : ''} · invitación pendiente<br>${esc(i.id)}</span></span><button class="mini" data-a="anular" data-v="${esc(i.id)}">Anular</button></li>`).join('') + '</ul>';
+  el.innerHTML = '<ul class="lista">' + S.cuentas.filter((c) => PERFIL[c.rol] && c.rol !== 'bombero').map((c) => `<li class="fila entre" style="padding:10px 14px"><span><b>${esc(c.nombre)}</b><br><span class="suave">${PERFIL[c.rol]}<br>${esc(c.correo)}</span></span>${c.id === S.user.uid ? '<span class="et">Tú</span>' : `<button class="mini peligro" data-a="quitar-admin" data-v="${c.id}">Quitar</button>`}</li>`).join('')
+    + S.invitaciones.map((i) => `<li class="fila entre" style="padding:10px 14px"><span><b>${esc(i.nombre)}</b><br><span class="suave">${PERFIL[i.rol || 'admin']} · invitación pendiente<br>${esc(i.id)}</span></span><button class="mini" data-a="anular" data-v="${esc(i.id)}">Anular</button></li>`).join('') + '</ul>';
 }
 // Recorta la foto en cuadrado (un poco hacia arriba, donde suele estar la cara) y la reduce.
 async function retrato(archivo) {
@@ -599,13 +597,14 @@ const nombreDe = (id, n) => S.bomberos.find((b) => b.id === id)?.nombre || n?.ge
 
 // Escucha solo lo que necesita la pestaña abierta.
 function seguirTab() {
-  for (const k of ['t-desp', 't-bita', 't-acce']) { subs[k]?.(); delete subs[k]; }
+  for (const k of ['t-desp', 't-bita', 't-bitam', 't-acce']) { subs[k]?.(); delete subs[k]; }
   if (S.tab === 'despachos') { S.despMes = null; subs['t-desp'] = N.escucharDonde('despachos', [['fecha', '>=', R.masDias(S.mes + '-01', -1)], ['fecha', '<=', S.mes + '-31']], (l) => { S.despMes = l.filter((d) => R.fechaDespacho(d, S.cfg).startsWith(S.mes)); refrescar(); }, falla); }
   if (S.tab === 'bitacora') {
     // Se pide con un día de margen por la zona horaria y se filtra por el mes de Chile.
-    S.bita = S.acce = null; const de = new Date(R.masDias(S.mes + '-01', -1) + 'T12:00:00Z'), a = new Date(R.masDias(R.masMeses(S.mes, 1) + '-01', 1) + 'T12:00:00Z');
+    S.bita = S.bitaM = S.acce = null; const de = new Date(R.masDias(S.mes + '-01', -1) + 'T12:00:00Z'), a = new Date(R.masDias(R.masMeses(S.mes, 1) + '-01', 1) + 'T12:00:00Z');
     const mes = (l) => l.filter((x) => x.en && R.ahora(aFecha(x.en)).fecha.startsWith(S.mes)).sort((x, y) => aFecha(y.en) - aFecha(x.en));
     subs['t-bita'] = N.escucharDonde('bitacora', [['en', '>=', de], ['en', '<=', a]], (l) => { S.bita = mes(l); listaBitacora(); }, falla);
+    if (maestro()) subs['t-bitam'] = N.escucharDonde('bitacora_admin', [['en', '>=', de], ['en', '<=', a]], (l) => { S.bitaM = mes(l); listaBitacora(); }, falla); else S.bitaM = [];
     subs['t-acce'] = N.escucharDonde('accesos', [['en', '>=', de], ['en', '<=', a]], (l) => { S.acce = mes(l); listaBitacora(); }, falla);
   }
 }
@@ -756,21 +755,21 @@ async function pdfMes() {
 }
 
 // ---- Bitácora ----
-const EVENTO = { reserva_creada: 'Reservó cama', reserva_creada_admin: 'Anotó a', cancelacion: 'Quitó a', alta_externo: 'Agregó externo', cuartelero: 'Cuartelero', liberar_unidad: 'Liberó unidad', unidad_confirmada: 'Puso en servicio', unidad_confirmada_admin: 'Puso en servicio', a_cargo_manual: 'Bombero a cargo',
+const EVENTO = { ingreso_admin: 'Ingresó a la app', reserva_creada: 'Reservó cama', reserva_creada_admin: 'Anotó a', cancelacion: 'Quitó a', alta_externo: 'Agregó externo', cuartelero: 'Cuartelero', liberar_unidad: 'Liberó unidad', unidad_confirmada: 'Puso en servicio', unidad_confirmada_admin: 'Puso en servicio', a_cargo_manual: 'Bombero a cargo',
   reemplazo_solicitado: 'Pidió reemplazo', reemplazo_cancelado: 'Canceló solicitud', reemplazo_rechazado: 'Rechazó reemplazo', reemplazo_aceptado: 'Aceptó reemplazo', despacho_creado: 'Creó despacho', despacho_editado: 'Editó despacho', despacho_enviado: 'Envió despacho', despacho_eliminado: 'Eliminó despacho',
   despacho_creado_admin: 'Creó despacho', despacho_editado_admin: 'Editó despacho', despacho_enviado_admin: 'Marcó enviado', despacho_eliminado_admin: 'Eliminó despacho', bombero_creado: 'Agregó a la nómina', bombero_editado: 'Editó ficha', bombero_baja: 'Dio de baja', bombero_reactivado: 'Reactivó', bombero_eliminado: 'Eliminó de la nómina',
   foto_cambiada: 'Cambió foto de', foto_quitada: 'Quitó foto de', nomina_importada: 'Importó nómina', clave_asignada: 'Asignó clave', config_editada: 'Cambió configuración', admin_invitado: 'Invitó Administrador', admin_invitacion_anulada: 'Anuló invitación', admin_quitado: 'Quitó Administrador' };
 function panelBitacora() {
   const o = (v, t) => `<button class="mini" data-a="vista" data-v="${v}" aria-pressed="${S.vista === v}">${t}</button>`;
-  return `<h1>Bitácora</h1><p class="suave">Registra lo que hacen los bomberos y el Teniente Tercero. Los cambios del Administrador no se registran.</p>${navMes()}<div class="fila seg">${o('acciones', 'Acciones')}${o('accesos', 'Ingresos por persona')}</div><input id="filtro-b" type="search" placeholder="Buscar persona o acción" aria-label="Buscar" value="${esc(S.filtroB)}"><div id="bita"></div>`;
+  return `<h1>Bitácora</h1><p class="suave">${maestro() ? 'Todos los movimientos. Los del Administrador solo los ves tú.' : 'Movimientos de los bomberos y del Teniente Tercero.'}</p>${navMes()}<div class="fila seg">${o('acciones', 'Acciones')}${o('accesos', 'Ingresos por persona')}</div><input id="filtro-b" type="search" placeholder="Buscar persona o acción" aria-label="Buscar" value="${esc(S.filtroB)}"><div id="bita"></div>`;
 }
 function listaBitacora() {
-  const el = $('#bita'); if (!el) return; if (!S.bita || !S.acce) { el.innerHTML = '<p class="suave">Cargando…</p>'; return; }
+  const el = $('#bita'); if (!el) return; if (!S.bita || !S.bitaM || !S.acce) { el.innerHTML = '<p class="suave">Cargando…</p>'; return; }
   const q = R.normal(S.filtroB), va = (...t) => !q || R.normal(t.join(' ')).includes(q); let h;
   if (S.vista === 'accesos') {
     const m = new Map(); S.acce.forEach((a) => { const x = m.get(a.uid) || { nombre: a.nombre, rol: a.rol, k: 0, en: a.en }; x.k++; m.set(a.uid, x); });
     h = [...m.values()].filter((x) => va(x.nombre)).sort((a, b) => b.k - a.k).map((x) => `<li><div><b>${esc(x.nombre)}</b><br><span class="suave">${PERFIL[x.rol]} · último ${cuando(x.en)}</span></div><span>${plural(x.k, 'ingreso')}</span></li>`);
-  } else h = [...S.bita.map((b) => ({ en: b.en, q: b.autorNombre, t: EVENTO[b.tipo] || b.tipo, d: b.detalle, f: b.fecha })), ...S.acce.map((a) => ({ en: a.en, q: a.nombre, t: 'Ingresó a la app', d: '' }))].sort((a, b) => aFecha(b.en) - aFecha(a.en)).filter((x) => va(x.q, x.t, x.d))
+  } else h = [...[...S.bita, ...S.bitaM].map((b) => ({ en: b.en, q: b.autorNombre, t: EVENTO[b.tipo] || b.tipo, d: b.detalle, f: b.fecha })), ...S.acce.map((a) => ({ en: a.en, q: a.nombre, t: 'Ingresó a la app', d: '' }))].sort((a, b) => aFecha(b.en) - aFecha(a.en)).filter((x) => va(x.q, x.t, x.d))
     .map((x) => `<li><div><b>${esc(x.t)}</b> ${esc(x.d)}${x.f ? ` <span class="et">Noche ${fechaCorta(x.f).slice(0, 5)}</span>` : ''}<br><span class="suave">${esc(x.q)}</span></div><span class="mono suave">${cuando(x.en)}</span></li>`);
   const max = 300; el.innerHTML = `<section class="bloque">${h.length ? `<p class="suave">${plural(h.length, 'registro')}${h.length > max ? `, se muestran los ${max} más recientes. Usa el buscador para ver otros` : ''}</p><ul class="dota">${h.slice(0, max).join('')}</ul>` : '<p class="suave">No hay registros.</p>'}</section>`;
 }
@@ -849,7 +848,7 @@ const FORM = {
   async firma(d) { await D.guardarFirma({ nombre: d.get('nombre').trim(), cargo: d.get('cargo').trim(), ...imagenes }); avisar('Firma guardada.'); },
   async invitar(d, _, f) {
     const c = d.get('correo').trim().toLowerCase(); if (S.cuentas.some((x) => x.correo === c)) throw new D.Aviso('Ese correo ya tiene acceso. Para cambiar su perfil, quítalo primero.');
-    await D.invitar(c, d.get('nombre').trim(), d.get('rol'), R.masDias(d.get('desde'), -1)); f.reset(); avisar('Invitación creada. Avísale a esa persona.');
+    await D.invitar(c, d.get('nombre').trim(), d.get('rol')); f.reset(); avisar('Invitación creada. Avísale a esa persona.');
   }
 };
 const ACC = {

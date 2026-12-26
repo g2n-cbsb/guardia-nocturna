@@ -18,13 +18,12 @@ service cloud.firestore {
     function admin() {
       return correoConfirmado() && conCuenta() && miCuenta().rol == 'admin' && miCuenta().activo == true;
     }
-    // Teniente Tercero: correo confirmado, y solo desde el día siguiente a su primera noche ("noche" en su cuenta).
+    // Teniente Tercero: correo confirmado e invitado por el Administrador.
     function teniente() {
-      return correoConfirmado() && conCuenta() && miCuenta().rol == 'teniente' && miCuenta().activo == true
-        && dia(request.time - duration.value(3, 'h')) > miCuenta().noche;
+      return correoConfirmado() && conCuenta() && miCuenta().rol == 'teniente' && miCuenta().activo == true;
     }
-    // Puede tocar esa noche: el Administrador, cualquiera; el Teniente Tercero, desde su primera noche.
-    function control(f) { return admin() || (teniente() && f >= miCuenta().noche); }
+    // Manejan noches y despachos.
+    function control() { return admin() || teniente(); }
     // Un bombero dado de baja pierde el acceso de inmediato.
     function bombero() {
       return conCuenta() && miCuenta().rol == 'bombero' && miCuenta().activo == true && miFicha().habilitado == true;
@@ -105,8 +104,8 @@ service cloud.firestore {
       // La cuenta debe calzar con la invitación: nadie elige su propio perfil. Sin "rol", la invitación es de Administrador.
       function invitada(d, inv) {
         return inv.get('rol', 'admin') == 'teniente'
-          ? d.keys().hasOnly(['rol', 'activo', 'bomberoId', 'nombre', 'correo', 'creada', 'noche'])
-            && d.rol == 'teniente' && d.noche == inv.noche && d.activo == true && d.bomberoId == null
+          ? d.keys().hasOnly(['rol', 'activo', 'bomberoId', 'nombre', 'correo', 'creada'])
+            && d.rol == 'teniente' && d.activo == true && d.bomberoId == null
             && texto(d.nombre, 3, 100) && d.correo == miCorreo() && d.creada == request.time
           : cuentaAdmin(d);
       }
@@ -134,8 +133,7 @@ service cloud.firestore {
       allow get: if admin() || (correoConfirmado() && correo == miCorreo());
       allow list: if admin();
       allow create, update: if admin() && correo == correo.lower()
-        && request.resource.data.keys().hasOnly(['nombre', 'en', 'rol', 'noche']) && request.resource.data.rol in ['admin', 'teniente']
-        && (request.resource.data.rol == 'admin' || request.resource.data.noche.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))
+        && request.resource.data.keys().hasOnly(['nombre', 'en', 'rol']) && request.resource.data.rol in ['admin', 'teniente']
         && texto(request.resource.data.nombre, 3, 100);
       allow delete: if admin() || (correoConfirmado() && correo == miCorreo());
     }
@@ -247,8 +245,8 @@ service cloud.firestore {
       }
 
       allow read: if miembro();
-      allow create: if forma() && (control(fecha) || (bombero() && noHaPasado(fecha) && estrena()));
-      allow update: if forma() && (control(fecha) || (bombero() && cambia()
+      allow create: if forma() && (control() || (bombero() && noHaPasado(fecha) && estrena()));
+      allow update: if forma() && (control() || (bombero() && cambia()
         && (noHaPasado(fecha) || (enCurso(fecha) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['unidades'])))));
     }
 
@@ -279,7 +277,7 @@ service cloud.firestore {
           || (a().estado in ['Rechazada', 'Cancelada'] && nuevaValida())))
         || (bombero() && a().destinoId == yo() && soloCambia('estado') && a().estado == 'Pendiente' && (
           d().estado in ['Rechazada', 'Cancelada'] || (d().estado == 'Aceptada' && aceptada())));
-      allow delete: if control(a().fecha);
+      allow delete: if control();
     }
 
     // ---- Despachos: el bombero crea en Borrador y envía; enviado ya no se cambia ----
@@ -299,19 +297,18 @@ service cloud.firestore {
       }
       function borradorMio() { return bombero() && a().estado == 'Borrador' && a().creadoPor == yo() && puede(a().fecha); }
       allow read: if admin() || teniente() || (bombero() && (resource.data.estado == 'Enviado' || resource.data.creadoPor == yo()));
-      allow create: if valido() && (control(d().fecha) || (bombero() && puede(d().fecha) && d().estado == 'Borrador'
+      allow create: if valido() && (control() || (bombero() && puede(d().fecha) && d().estado == 'Borrador'
         && d().creadoPor == yo() && d().creadoEn == request.time && d().enviadoEn == null));
-      allow update: if valido() && ((control(d().fecha) && control(a().fecha)) || (borradorMio()
+      allow update: if valido() && ((control()) || (borradorMio()
         && d().fecha == a().fecha && d().creadoPor == a().creadoPor && d().creadoEn == a().creadoEn
         && ((d().estado == 'Borrador' && d().enviadoEn == null) || (d().estado == 'Enviado' && d().enviadoEn == request.time))));
       allow delete: if admin() || borradorMio();
     }
 
     // ---- Registros: se agregan, nunca se modifican ni se borran ----
-    // Los cambios del Administrador no se registran (decidido el 26-12-2026).
     match /bitacora/{id} {
       allow read: if admin() || teniente();
-      allow create: if (admin() || teniente() || (bombero() && request.resource.data.tipo in ['reserva_creada', 'unidad_confirmada',
+      allow create: if (teniente() || (bombero() && request.resource.data.tipo in ['reserva_creada', 'unidad_confirmada',
           'reemplazo_solicitado', 'reemplazo_cancelado', 'reemplazo_rechazado', 'reemplazo_aceptado',
           'despacho_creado', 'despacho_editado', 'despacho_enviado', 'despacho_eliminado']))
         && request.resource.data.keys().hasOnly(['tipo', 'fecha', 'detalle', 'autorUid', 'autorNombre', 'en'])
@@ -320,9 +317,19 @@ service cloud.firestore {
         && autorValido(request.resource.data.autorNombre)
         && request.resource.data.en == request.time;
     }
+    // Lo que hace el Administrador va aparte: solo él lo puede leer.
+    match /bitacora_admin/{id} {
+      allow read: if admin();
+      allow create: if admin()
+        && request.resource.data.keys().hasOnly(['tipo', 'fecha', 'detalle', 'autorUid', 'autorNombre', 'en'])
+        && texto(request.resource.data.tipo, 3, 40) && texto(request.resource.data.detalle, 0, 500)
+        && request.resource.data.autorUid == request.auth.uid
+        && request.resource.data.autorNombre == miCuenta().nombre
+        && request.resource.data.en == request.time;
+    }
     match /accesos/{id} {
       allow read: if admin() || teniente();
-      allow create: if miembro()
+      allow create: if (teniente() || bombero())
         && request.resource.data.keys().hasOnly(['uid', 'bomberoId', 'nombre', 'rol', 'en'])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.bomberoId == miCuenta().bomberoId

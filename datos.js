@@ -1,17 +1,14 @@
 // Operaciones de la app: qué se lee y qué se graba. Lo que hacen los bomberos y el Teniente Tercero queda en la bitácora.
-import * as Nube from './nube.js';
+import * as N from './nube.js';
 import * as R from './reglas.js';
 import { CONFIG_INICIAL, normalClave } from './reglas.js';
 
-// Los cambios del Administrador no van a la bitácora: "anotar" devuelve null y aquí se descarta.
-const N = { ...Nube, grabar: (ops) => Nube.grabar(ops.filter(Boolean)), transaccion: (fn) => Nube.transaccion(async (leer) => (await fn(leer)).filter(Boolean)) };
-// El Teniente Tercero solo maneja las noches desde que parte su acceso.
-const exigirNoche = (f) => { if (yo.rol === 'teniente' && f < yo.noche) throw new Aviso(`Puedes hacer cambios desde la guardia del ${yo.noche.split('-').reverse().join('-')}. Las anteriores las ve el Administrador.`); };
 let yo = { uid: '', nombre: '', bomberoId: null };
 export const fijarAutor = (a) => { yo = a; };
 const set = (ruta, datos) => ({ op: 'set', ruta, datos });
 const del = (ruta) => ({ op: 'del', ruta });
-const anotar = (tipo, detalle, fecha = null) => yo.rol === 'admin' ? null : set('bitacora/' + N.nuevoId(), {
+// Lo que hace el Administrador va a un registro aparte, que solo él puede leer.
+const anotar = (tipo, detalle, fecha = null) => set((yo.rol === 'admin' ? 'bitacora_admin/' : 'bitacora/') + N.nuevoId(), {
   tipo, fecha, detalle: String(detalle).slice(0, 500), autorUid: yo.uid, autorNombre: yo.nombre, en: N.HORA
 });
 export class Aviso extends Error {}
@@ -19,14 +16,14 @@ export class Aviso extends Error {}
 // ---- Primer Administrador e invitaciones ----
 export const hayAdministrador = async () => !!(await N.leer('config/inicial'));
 export const miInvitacion = (u) => N.leer('invitaciones/' + u.email.toLowerCase());
-const cuentaDe = (u, i) => (i.rol === 'teniente' ? { ...cuentaAdmin(u, i.nombre), rol: 'teniente', noche: i.noche } : cuentaAdmin(u, i.nombre));
+const cuentaDe = (u, i) => (i.rol === 'teniente' ? { ...cuentaAdmin(u, i.nombre), rol: 'teniente' } : cuentaAdmin(u, i.nombre));
 const cuentaAdmin = (u, nombre) => ({ rol: 'admin', activo: true, bomberoId: null, nombre, correo: u.email.toLowerCase(), creada: N.HORA });
 export const crearPrimerAdmin = (u, nombre) => N.grabar([
   set('config/inicial', { por: u.uid, en: N.HORA }), set('cuentas/' + u.uid, cuentaAdmin(u, nombre))]);
 export const aceptarInvitacion = (u, inv) => N.grabar([
   set('cuentas/' + u.uid, cuentaDe(u, inv)), del('invitaciones/' + inv.id)]);
-export const invitar = (correo, nombre, rol, noche) => N.grabar([
-  set('invitaciones/' + correo, { nombre, en: N.HORA, rol, ...(rol === 'teniente' ? { noche } : {}) }), anotar('admin_invitado', nombre)]);
+export const invitar = (correo, nombre, rol) => N.grabar([
+  set('invitaciones/' + correo, { nombre, en: N.HORA, rol }), anotar('admin_invitado', nombre)]);
 export const anularInvitacion = (i) => N.grabar([del('invitaciones/' + i.id), anotar('admin_invitacion_anulada', i.nombre)]);
 export const quitarAdmin = (c) => N.grabar([del('cuentas/' + c.id), anotar('admin_quitado', c.nombre)]);
 
@@ -75,7 +72,7 @@ export const conValores = (c) => {
 export const guardarConfig = (c) => N.grabar([set('config/general', c), anotar('config_editada', 'Parámetros generales')]);
 export const guardarFirma = (f) => N.grabar([set('config/firma', f), anotar('config_editada', 'Firma del informe')]);
 
-export const registrarAcceso = async (rol) => rol === 'admin' ? null : N.grabar([set('accesos/' + N.nuevoId(), {
+export const registrarAcceso = async (rol) => rol === 'admin' ? N.grabar([anotar('ingreso_admin', '')]) : N.grabar([set('accesos/' + N.nuevoId(), {
   uid: yo.uid, bomberoId: yo.bomberoId, nombre: yo.nombre, rol, en: N.HORA })]);
 
 // ==================== Noches (vista Bombero) ====================
@@ -133,10 +130,10 @@ export const eliminarDespacho = (d) => N.grabar([del('despachos/' + d.id), anota
 
 // ==================== Panel Administrador ====================
 // Cambia una noche con la función pura "fn" y deja registro. Todo dentro de una transacción.
-export const cambiarNoche = (fecha, tipo, detalle, fn) => N.transaccion(async (leer) => exigirNoche(fecha) || [set('noches/' + fecha, fn(await noche(leer, fecha))), anotar(tipo, detalle, fecha)]);
+export const cambiarNoche = (fecha, tipo, detalle, fn) => N.transaccion(async (leer) => [set('noches/' + fecha, fn(await noche(leer, fecha))), anotar(tipo, detalle, fecha)]);
 // Anotar a alguien que había conseguido reemplazo deshace ese reemplazo y borra sus solicitudes de esa noche.
 export async function anotarAdmin(b, fecha, tipo, hora, nombre) {
-  exigirNoche(fecha); const sol = await N.leerDonde('solicitudes', [['fecha', '==', fecha]]); let r;
+  const sol = await N.leerDonde('solicitudes', [['fecha', '==', fecha]]); let r;
   await N.transaccion(async (leer) => {
     const n = await noche(leer, fecha); exigir(n.gente[b.id] ? 'Ya está anotado esa noche.' : '');
     r = R.sinReemplazo(n, b.id); const x = r.sale || r.queda;
@@ -148,7 +145,6 @@ export async function anotarAdmin(b, fecha, tipo, hora, nombre) {
 export const idExterno = () => 'ext_' + N.nuevoId();
 const resumenD = (d) => `${d.hora} ${d.clave} ${d.unidad}, ${d.direccion}`;
 export async function guardarDespachoAdmin(d, previo, enviado) {
-  exigirNoche(d.fecha); if (previo) exigirNoche(previo.fecha);
   const id = previo?.id || N.nuevoId(), estado = enviado ? 'Enviado' : 'Borrador';
   return N.grabar([set('despachos/' + id, { ...d, estado, creadoPor: previo?.creadoPor || 'admin', creadoEn: previo?.creadoEn || N.HORA, enviadoEn: enviado ? previo?.enviadoEn || N.HORA : null }),
     anotar(previo ? 'despacho_editado_admin' : 'despacho_creado_admin', resumenD(d), d.fecha)]);
