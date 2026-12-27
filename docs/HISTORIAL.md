@@ -119,6 +119,7 @@ Reemplaza a asistenciag2n.netlify.app: reservas de cama, dotación, conductores,
 | 2026-12-26 | Escudo de la Guardia Nocturna (transparente) en portada, encabezado e ícono. El informe conserva el de la Segunda Compañía. |
 | 2026-12-26 | La app se actualiza sola: compara `version.txt` al abrir y al volver a ella. **Antes de cada commit hay que correr `./version.sh`** (hay un hook local que lo hace; en un clon nuevo hay que crearlo). |
 | 2026-12-26 | Al pegar el enlace en WhatsApp sale el escudo (`assets/vista-enlace.jpg`). |
+| 2026-12-26 | Se puede instalar en el teléfono (`manifest.webmanifest`). |
 
 ## 7. Pendientes
 - Probar la fase 2 en el proyecto real con bomberos inventados.
