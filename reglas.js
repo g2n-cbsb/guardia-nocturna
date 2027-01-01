@@ -3,12 +3,12 @@
 
 export const ESPECIALIDADES = {
   DET: { nombre: 'DET', sigla: 'DET', color: '#6B7280' },
-  R: { nombre: 'Rescate Vehicular', sigla: 'R', color: '#3450D6' },
+  R: { nombre: 'Rescatista Vehicular', sigla: 'R', color: '#3450D6' },
   H: { nombre: 'Operador Haz-Mat', sigla: 'H', color: '#1E8E5A' },
-  U: { nombre: 'Rescate Urbano', sigla: 'U', color: '#0E7EA3' },
-  F: { nombre: 'Forestal', sigla: 'F', color: '#8A6A00' },
+  U: { nombre: 'Rescatista Urbano', sigla: 'U', color: '#0E7EA3' },
+  F: { nombre: 'Operador Forestal', sigla: 'F', color: '#8A6A00' },
   C: { nombre: 'Rescate en altura', sigla: 'C', color: '#7A3FB5' },
-  A: { nombre: 'Rescate Agreste', sigla: 'A', color: '#5F6B1E' },
+  A: { nombre: 'Rescatista Agreste', sigla: 'A', color: '#5F6B1E' },
   RIT: { nombre: 'RIT', sigla: 'RIT', color: '#C4392E' }
 };
 const TECNICO = { nombre: 'Técnico', sigla: 'T', color: '#0E7EA3' };
