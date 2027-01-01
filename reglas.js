@@ -7,11 +7,11 @@ export const ESPECIALIDADES = {
   H: { nombre: 'Operador Haz-Mat', sigla: 'H', color: '#1E8E5A' },
   U: { nombre: 'Rescatista Urbano', sigla: 'U', color: '#0E7EA3' },
   F: { nombre: 'Operador Forestal', sigla: 'F', color: '#8A6A00' },
-  C: { nombre: 'Rescate en altura', sigla: 'C', color: '#7A3FB5' },
+  C: { nombre: 'Rescatista con Cuerdas', sigla: 'C', color: '#7A3FB5' },
   A: { nombre: 'Rescatista Agreste', sigla: 'A', color: '#5F6B1E' },
   RIT: { nombre: 'RIT', sigla: 'RIT', color: '#C4392E' }
 };
-const TECNICO = { nombre: 'Técnico', sigla: 'T', color: '#0E7EA3' };
+const TECNICO = { nombre: 'Rescatista Técnico', sigla: 'T', color: '#0E7EA3' };
 // De mayor a menor jerarquía. Solo un Operativo puede quedar a cargo; Inicial y Postulante comparten el tope por noche.
 export const CALIDADES = ['Operativo', 'Inicial', 'Postulante'];
 const enFormacion = (b) => b.calidad !== 'Operativo';
